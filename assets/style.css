@@ -267,8 +267,16 @@ main { padding: 22px 0 40px; }
 .row-span { margin: 2px 0 0; font-size: .92rem; color: var(--muted); }
 .row-summary {
   margin: 6px 0 0; color: var(--ink); font-size: .95rem;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.row-summary.expanded { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.more-btn {
+  display: inline-flex; align-items: center; gap: 4px; margin: 2px 0 0; padding: 4px 0;
+  border: 0; background: none; color: var(--link); font-weight: 700; font-size: .88rem; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.more-btn::after { content: "▾"; margin-left: 4px; text-decoration: none; display: inline-block; transition: transform .15s; }
+.more-btn[aria-expanded="true"]::after { transform: rotate(180deg); }
 .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: .88rem; }
 .facts li { color: var(--muted); }
 .facts b { color: var(--ink); font-weight: 600; }
