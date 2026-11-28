@@ -91,7 +91,7 @@ def make_id(*parts):
     return hashlib.sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:12]
 
 
-def summarise(s, limit=240):
+def summarise(s, limit=500):
     s = clean(s)
     if len(s) <= limit:
         return s

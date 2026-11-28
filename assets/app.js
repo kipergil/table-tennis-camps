@@ -413,7 +413,9 @@
         '<h3 class="row-title"><a href="' + esc(tagged(e.url)) + '" target="_blank" rel="noopener">' + esc(e.title) + '</a></h3>' +
         (placeTxt ? '<p class="row-venue">' + flag(e.country) + '<a href="' + esc(mapsURL(e)) + '" target="_blank" rel="noopener" aria-label="' + esc(placeTxt) + ' on Google Maps">' + esc(placeTxt) + '</a></p>' : "") +
         '<p class="row-span">' + (e.online ? "Online, " : "") + esc(spanText(e)) + '</p>' +
-        (e.summary ? '<p class="row-summary">' + esc(e.summary) + '</p>' : "") +
+        (e.summary ? '<p class="row-summary" id="sum-' + e._i + (opts.tile ? "-t" : "") + '">' + esc(e.summary) + '</p>' +
+          '<button type="button" class="more-btn" data-more="sum-' + e._i + (opts.tile ? "-t" : "") + '" aria-expanded="false" ' +
+          'aria-controls="sum-' + e._i + (opts.tile ? "-t" : "") + '" hidden>Show more</button>' : "") +
         (facts.length ? '<ul class="facts">' + facts.join("") + '</ul>' : "") +
         '<div class="actions">' +
           '<a class="btn" href="' + esc(gcalURL(e)) + '" target="_blank" rel="noopener">' + ICON.cal +
@@ -545,6 +547,15 @@
     void phone;
     if (calSelected) renderCalDay(list, parseD(calSelected));
   }
+  // Show the "Show more" toggle only where the 2-line clamp actually hides text
+  function checkClamps(root) {
+    (root || document).querySelectorAll(".row-summary").forEach(function (p) {
+      var btn = document.querySelector('[data-more="' + p.id + '"]');
+      if (!btn || p.classList.contains("expanded")) return;
+      btn.hidden = p.scrollHeight <= p.clientHeight + 1;
+    });
+  }
+
   function renderCalDay(list, d) {
     var evs = list.filter(function (e) { return inDay(e, d); });
     var el = document.getElementById("cal-list");
@@ -552,6 +563,7 @@
     el.innerHTML = '<h3>' + rangeText(d, d) + ': ' + plural(evs.length, "camp", "camps") + '</h3>' +
       (evs.length ? '<div class="day-items">' + evs.map(function (e) { return rowHTML(e); }).join("") + '</div>' :
         '<p class="results-sub">No camps on this day with the current filters.</p>');
+    checkClamps(el);
   }
 
   // ---------- map ----------
@@ -646,6 +658,7 @@
       if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - 16);
     });
     renderSupportSlot();
+    checkClamps();
     var qc = document.getElementById("q-clear");
     qc.hidden = !state.q;
     writeURL();
@@ -702,6 +715,13 @@
       render();
       var sel = document.getElementById({ when: "when-sel", cat: "cat-sel", place: "place-sel" }[t.dataset.clear]);
       if (sel) sel.focus();
+      return;
+    }
+    if (t.dataset.more) {
+      var sp = document.getElementById(t.dataset.more);
+      var open = sp.classList.toggle("expanded");
+      t.setAttribute("aria-expanded", String(open));
+      t.textContent = open ? "Show less" : "Show more";
       return;
     }
     if (t.dataset.supportHide) {
@@ -767,6 +787,9 @@
       document.getElementById("place-sel").focus();
     }
   });
+  var clampTimer;
+  window.addEventListener("resize", function () { clearTimeout(clampTimer); clampTimer = setTimeout(checkClamps, 150); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { checkClamps(); });
   var lastPhone = window.matchMedia("(max-width: 720px)").matches;
   window.addEventListener("resize", function () {
     var p = window.matchMedia("(max-width: 720px)").matches;
