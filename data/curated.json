@@ -1,28 +1,5 @@
 [
  {
-  "id": "cur-csc-yearend-2026",
-  "title": "CSC-Li Jiawei Year-End Holiday Table Tennis Camp",
-  "start": "2026-12-01",
-  "end": "2026-12-04",
-  "time": "12:30",
-  "venue": "Chinese Swimming Club",
-  "area": "Amber Road, Singapore",
-  "address": "Chinese Swimming Club, Amber Road, Singapore",
-  "lat": null,
-  "lng": null,
-  "online": false,
-  "category": "Holiday camp",
-  "summary": "Four afternoons with Coach Li Jiawei building sharper reflexes, stronger ball control and strategic awareness, balancing skill progression with fun.",
-  "url": "https://www.chineseswimmingclub.org.sg/sports/table-tennis/events/",
-  "country": "Singapore",
-  "city": "Singapore",
-  "ages": "Juniors",
-  "level": "",
-  "price": "S$244.16 members, S$366.24 non-members",
-  "organiser": "Chinese Swimming Club",
-  "residential": false
- },
- {
   "id": "cur-gttc-winter1-2026",
   "title": "GTTC Winter Camp (week 1)",
   "start": "2026-12-21",
