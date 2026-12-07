@@ -61,6 +61,10 @@ Manual source groups to check every week (sites that can't be scraped reliably):
      Butterfly International Campus, Calella (every late July); Campus Internacional
      Mar Menor, Los Alcázares (New Year and summer); CTT Valls del Nord (cttvn.club);
      KITT / CTM El Álamo, Madrid; Utebo TM (Easter, summer and Christmas).
+   - **Sweden**: Nordic Table Tennis (nordictabletennis.com/en/tour-category/kommande/)
+     is scraped automatically, English-language camps only. Its Swedish-only camps
+     (Växjö, Söderhamn and Karlsborg youth camps, club camps) are aimed at Swedish club
+     players and are left out on purpose.
    - **Norway**: Fokusleiren, Fokus BTK, Larkollen (fokusbtk.no, every year in week
      32, ages 8 to 18, all levels); Laksevåg BTK summer camp, Alvøen, Bergen
      (laksevagbtk.no); Norges Bordtennisforbund news (bordtennis.no/nyheter). None
