@@ -798,6 +798,164 @@ def source_bordtennisdanmark():
     return items, loaded
 
 
+# --- Nordic Table Tennis (SE / ES): camps with open registration -----------
+# The listing page embeds its camp index in the Next.js payload (route, country,
+# category, start timestamp, badge). Dates, venue and price come from each camp's
+# page. Only camps with an English page are taken: those are the ones written
+# for international players; Swedish-only pages target Swedish club players.
+
+NORDIC_BASE = "https://nordictabletennis.com"
+NORDIC_LIST = NORDIC_BASE + "/en/tour-category/kommande/"
+NORDIC_COUNTRY = {"sweden": "Sweden", "spain": "Spain"}
+EN_MONTHS = r"(January|February|March|April|May|June|July|August|September|October|November|December)"
+NORDIC_RANGE = re.compile(
+    EN_MONTHS + r"\s+(\d{1,2})\s*(?:[-–]|to)\s*(?:" + EN_MONTHS + r"\s+)?(\d{1,2})(?:,\s*(20\d\d))?", re.I)
+
+
+def _next_payload(page):
+    chunks = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', page, re.S)
+    out = []
+    for c in chunks:
+        try:
+            out.append(json.loads('"' + c + '"'))
+        except ValueError:
+            pass
+    return "".join(out)
+
+
+def _nordic_fields(text):
+    """Label/value pairs from the camp page's information table."""
+    lines = text.split("\n")
+    fields = []
+    labels = re.compile(r"^(Location|Dates?\b.*|Who(?:’s| is| would)? ?(?:it|is it)? for.*|Who’s it for|"
+                        r"(?:Total )?Cost\b.*)$", re.I)
+    for i, l in enumerate(lines[:-1]):
+        if labels.match(l) and len(l) < 40:
+            fields.append((l.strip(), lines[i + 1].strip()))
+    return fields
+
+
+def source_nordic():
+    items = []
+    try:
+        page = fetch(NORDIC_LIST)
+    except (urllib.error.URLError, OSError) as e:
+        log("nordic failed", e)
+        return items, 0
+    txt = _next_payload(page)
+    i = txt.find('"pages":[')
+    if i < 0:
+        log("nordic: camp index not found")
+        return items, 0
+    try:
+        pages = json.JSONDecoder().raw_decode(txt, i + len('"pages":'))[0]
+    except ValueError:
+        return items, 0
+    skipped = []
+    for pg in pages:
+        if "open" not in (pg.get("badge") or "").lower():
+            continue  # only camps with open registration
+        url = NORDIC_BASE + pg["route"]
+        try:
+            text = text_of(fetch(url))
+        except (urllib.error.URLError, OSError):
+            continue
+        time.sleep(0.5)
+        fields = _nordic_fields(text)
+        dates = [(k, v) for k, v in fields if k.lower().startswith("date")]
+        if not dates:
+            skipped.append(pg.get("title"))  # Swedish-only page: aimed at Swedish club players
+            continue
+        title = clean(pg.get("title"))
+        ts = pg.get("sortTimestamp")
+        ts_date = dt.datetime.fromtimestamp(ts / 1000, dt.timezone.utc).date() if ts else None
+        title_year = re.search(r"\b(20\d\d)\b", title + " " + (pg.get("description") or ""))
+        get = lambda pre: next((v for k, v in fields if k.lower().startswith(pre)), "")
+        loc, who = get("location"), get("who")
+        # "Cost" / "Total cost" / "Cost for Youth": {"": "...", "youth": "...", "seniors": "..."}
+        costs = {}
+        for k, v in fields:
+            cm = re.match(r"^(?:Total )?Cost\b\s*(?:for\s*)?(.*)$", k, re.I)
+            if cm:
+                costs[cm.group(1).strip().lower()] = v
+        residential = bool(re.search(r"(stay(?:ing)? at|Accommodation at)[^\n]*(hotel|hostel)", text, re.I))
+        # location "Söderhamn (Kungsgatan 30A, 82630 Söderhamn, Sweden)" / "Altea (Spain)"
+        m = re.match(r"^(.*?)\s*\((.*)\)\s*$", loc)
+        outer, inner = (m.group(1), m.group(2)) if m else (loc, "")
+        city = outer.split(",")[-1].strip()
+        country = NORDIC_COUNTRY.get(pg.get("filterValue"), "")
+        venue, address = "", ""
+        if inner and inner.strip() not in NORDIC_COUNTRY.values():
+            parts = [x.strip() for x in inner.split(",")]
+            if parts and not re.search(r"\d", parts[0]) and len(parts) > 1:
+                venue, parts = parts[0], parts[1:]
+            address = ", ".join(parts)
+            if city and city.lower() not in address.lower():
+                address += ", " + outer
+        # intro paragraph for the summary
+        # intro: first real paragraph after the tab labels ("Information Coach Outline Cost …")
+        intro, seen_tabs = "", False
+        for l in text.split("\n"):
+            if l.startswith("Information"):
+                seen_tabs = True
+                continue
+            if seen_tabs and len(l) > 80:
+                intro = l
+                break
+        ages = ""
+        am = re.search(r"up to age (\d+)", who, re.I) or re.search(r"participants up to age (\d+)", who, re.I)
+        if am:
+            ages = "Up to " + am.group(1)
+        am = re.search(r"minimum age (?:is |to participate is )?(\d+)", who, re.I)
+        if am:
+            ages = am.group(1) + "+"
+        cat = {"senior": "Adult & club camp", "women": "Adult & club camp", "junior": "Holiday camp"}.get(
+            pg.get("categoryValue")) or categorise(title, intro, "", 2)
+        for label, value in dates:
+            dm = NORDIC_RANGE.search(value)
+            if not dm:
+                continue
+            m1, d1s, m2, d2s, yr = dm.groups()
+            year = yr or (title_year.group(1) if title_year else None)
+            mo1, mo2 = month_num(m1[:3]), month_num((m2 or m1)[:3])
+            d1 = confirm_date(d1s, mo1, year)
+            d2 = confirm_date(d2s, mo2, (int(year) + 1 if year and mo2 < mo1 else year))
+            if not d1 or not d2:
+                continue
+            # cross-check with the site's own start timestamp (main date line only)
+            if len(dates) == 1 and ts_date and abs((d1 - ts_date).days) > 1:
+                log(f"nordic: date mismatch for {title}: {d1} vs {ts_date}, skipped")
+                continue
+            suffix = re.sub(r"^Dates?\s*(?:for\s*|:\s*)?", "", label, flags=re.I).strip(" :")
+            t = title + (f" ({suffix.lower()})" if suffix else "")
+            # price and ages for this part ("Dates for Youth" -> "Cost for Youth")
+            is_youth = bool(re.search(r"youth|junior|young", suffix, re.I))
+            is_adult = bool(re.search(r"adult|senior", suffix, re.I))
+            if suffix and (is_youth or is_adult):
+                key = next((c for c in costs if (is_youth and re.search(r"youth|junior", c)) or
+                            (is_adult and re.search(r"adult|senior", c))), None)
+                price = costs.get(key, "")
+                part_ages = ages if is_youth else "Adults"
+                part_cat = cat if pg.get("categoryValue") in ("senior", "women", "junior") else \
+                    ("Holiday camp" if is_youth else "Adult & club camp")
+            else:
+                price = "; ".join((c.capitalize() + ": " if c else "") + v for c, v in costs.items())
+                part_ages = ages
+                part_cat = cat
+            items.append(blank(
+                id="nordic-" + make_id(url, d1, suffix),
+                title=t, start=d1.isoformat(), end=d2.isoformat(),
+                venue=venue, area=outer, address=address, city=city, country=country,
+                category=part_cat, summary=summarise(intro), url=url, source="nordic",
+                ages=part_ages, price=price, organiser="Nordic Table Tennis",
+                residential=residential,
+            ))
+    if skipped:
+        log("nordic: skipped Swedish-only pages:", "; ".join(skipped))
+    log(f"nordic: {len(items)} items")
+    return items, 1
+
+
 # name, function, primary. If every primary source loads zero pages the
 # network is blocked and the script refuses to write a near-empty feed.
 AUTOMATIC = [
@@ -811,6 +969,7 @@ AUTOMATIC = [
     ("ttcampshungary", source_ttcampshungary, False),
     ("rfetm", source_rfetm, False),
     ("bordtennisdanmark", source_bordtennisdanmark, False),
+    ("nordic", source_nordic, False),
     ("butterfly", source_butterfly, False),
 ]
 

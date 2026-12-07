@@ -40,6 +40,10 @@ Automatic sources, each in its own function that logs and skips on failure:
 - **TT Camps Hungary** summer camps (Budapest).
 - **Spanish federation (RFETM) camp agenda**, dated cards for camps across Spain.
 - **Bordtennis Danmark** calendar, training-camp category, through The Events Calendar's REST API.
+- **Nordic Table Tennis** (Sweden and Spain): camps with open registration, from the camp
+  index in the listing page's Next.js payload plus each camp's page. Only camps with an
+  English page are taken (written for international players); the start date is
+  cross-checked against the site's own timestamp.
 - **Butterfly Online** camp directory (US and Canada clubs), using only headings with a full date range and a year.
 
 If every primary source loads zero pages, the network is blocked and the script
