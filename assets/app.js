@@ -340,9 +340,23 @@
   }
 
   // ---------- Ko-fi support box ----------
+  // share the site, or the filtered list the visitor is looking at
+  function listShareBox() {
+    var filtered = state.when !== "all" || state.cat || state.country || state.city || state.q;
+    if (!filtered) return C.shareBoxHTML();
+    var head = document.getElementById("heading").textContent;
+    var what = head.charAt(0).toLowerCase() + head.slice(1);
+    return C.shareBoxHTML({
+      url: location.href,
+      subject: head + " · Table Tennis Camps",
+      message: "Hi! I found this list of " + what + " on Table Tennis Camps, a free site updated every Friday. " +
+        "Thought you might like it: " + location.href
+    });
+  }
+
   function renderSupportSlot() {
     var slot = document.getElementById("support-slot");
-    if (slot) slot.innerHTML = state.view === "list" ? "" : C.supportBoxHTML();
+    if (slot) slot.innerHTML = state.view === "list" ? "" : listShareBox() + C.supportBoxHTML();
   }
 
   function dayHead(d) {
@@ -367,11 +381,13 @@
     });
     order.sort();
     var h = "";
-    var boxAt = Math.min(3, order.length);  // after the 3rd day, or at the end of a short list
+    var boxAt = Math.min(3, order.length);  // Ko-fi: after the 3rd day, or at the end of a short list
+    var shareAt = order.length > 8 ? 8 : -1;  // send-to-a-friend: further down, never next to the Ko-fi box
     order.forEach(function (k, i) {
       h += '<section class="day" aria-label="' + esc(rangeText(parseD(k), parseD(k))) + '">' + dayHead(parseD(k)) +
         '<div class="day-items">' + groups[k].map(function (e) { return rowHTML(e); }).join("") + '</div></section>';
       if (i + 1 === boxAt) h += C.supportBoxHTML();
+      if (i + 1 === shareAt) h += listShareBox();
     });
     if (!order.length) h += C.supportBoxHTML();
     if (long.length) {
@@ -523,6 +539,10 @@
     renderFilters();
     renderHeading(list);
     document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === state.view)); });
+    // top menu: Camps / Calendar / Map follow the current view
+    document.querySelectorAll(".menu [data-nav]").forEach(function (a) {
+      if (a.dataset.nav === state.view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
     ["list", "calendar", "map"].forEach(function (v) { document.getElementById("view-" + v).hidden = v !== state.view; });
     if (state.view === "list") renderList(list);
     if (state.view === "calendar") renderCalendar(list);
@@ -539,6 +559,7 @@
       if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - 16);
     });
     renderSupportSlot();
+    C.showNativeShare();
     var qc = document.getElementById("q-clear");
     qc.hidden = !state.q;
     writeURL();
@@ -570,6 +591,13 @@
     var t = ev.target.closest("button, a");
     if (!t) return;
     if (t.dataset.view) { state.view = t.dataset.view; render(); return; }
+    if (t.dataset.nav && /^(list|calendar|map)$/.test(t.dataset.nav) && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
+      ev.preventDefault();  // already on the list page: switch view in place
+      state.view = t.dataset.nav;
+      render();
+      document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     if (t.dataset.when && t.matches(".chip, .kpi-btn")) {
       var key = t.dataset.when;
       state.when = state.when === key ? "all" : key;

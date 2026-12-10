@@ -95,6 +95,16 @@
         '<p class="muted">The exact venue isn\'t confirmed on a public page, so there\'s no map pin. Check the organiser\'s page for the address.</p>') +
     '</section>' +
 
+    C.shareBoxHTML({
+      heading: "Send this camp to a friend",
+      intro: "Know someone who'd love this camp? Send it with a short note. You can edit the message first.",
+      url: location.href,
+      subject: e.title,
+      message: "Hi! I found this table tennis camp and thought of you: " + e.title + ", " +
+        (e._days === 1 ? longDate(e._s) : longDate(e._s) + " to " + longDate(e._e)) +
+        (place ? ", " + place : "") + ". All the details are here: " + location.href
+    }) +
+
     (more.length ? '<section class="detail-section" aria-labelledby="more-h"><h2 id="more-h">More camps by ' + esc(e.organiser) + '</h2><ul class="more-list">' +
       more.slice(0, 4).map(function (x) {
         return '<li class="cat-' + x._cat + '"><a href="' + esc(C.detailsURL(x)) + '">' + esc(x.title) + '</a><span>' +
@@ -106,6 +116,7 @@
     C.supportBoxHTML("Found this camp useful?") +
   '</article>';
   box.innerHTML = h;
+  C.showNativeShare(box);
 
   // share: the system sheet on phones, otherwise copy the link
   document.getElementById("share").addEventListener("click", function () {

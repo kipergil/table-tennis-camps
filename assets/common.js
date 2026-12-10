@@ -147,11 +147,75 @@
     '</aside>';
   }
 
+  // ---------- "send to a friend" box ----------
+  // An editable intro message plus plain share links (no trackers, no API keys).
+  var SITE_URL = location.origin + "/";
+  var shareCount = 0;
+  ICON.send = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>';
+  function siteMessage() {
+    return "Hi! I found Table Tennis Camps, a free site that lists upcoming table tennis camps around the world, " +
+      "for every age and level, updated every Friday. Thought you might find it useful: " + SITE_URL;
+  }
+  function shareBoxHTML(o) {
+    o = o || {};
+    var n = ++shareCount;
+    var url = o.url || SITE_URL;
+    var msg = o.message || siteMessage();
+    var ch = [["whatsapp", "WhatsApp"], ["email", "Email"], ["telegram", "Telegram"], ["facebook", "Facebook"], ["x", "X"]];
+    return '<aside class="share-box" aria-labelledby="share-h-' + n + '" data-url="' + esc(url) + '" data-subject="' + esc(o.subject || "Table tennis camps") + '">' +
+      '<div class="share-head">' + ICON.send + '<h3 id="share-h-' + n + '">' + esc(o.heading || "Know someone who'd like this?") + '</h3></div>' +
+      '<p class="share-intro">' + esc(o.intro || "Send it to a friend with a short note. You can edit the message first.") + '</p>' +
+      '<label class="visually-hidden" for="share-msg-' + n + '">Message to send</label>' +
+      '<textarea id="share-msg-' + n + '" class="share-msg" rows="3">' + esc(msg) + '</textarea>' +
+      '<div class="share-channels" role="group" aria-label="Send with">' +
+        ch.map(function (c) { return '<button type="button" class="share-ch" data-share="' + c[0] + '">' + c[1] + '</button>'; }).join("") +
+        '<button type="button" class="share-ch share-copy" data-share="copy">Copy message</button>' +
+        '<button type="button" class="share-ch share-native" data-share="native" hidden>More…</button>' +
+      '</div>' +
+      '<p class="share-status" role="status"></p>' +
+    '</aside>';
+  }
+  function showNativeShare(root) {
+    if (!navigator.share) return;
+    (root || document).querySelectorAll(".share-native").forEach(function (b) { b.hidden = false; });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-share]");
+    if (!b) return;
+    var box = b.closest(".share-box");
+    var msg = box.querySelector(".share-msg").value.trim();
+    var url = box.dataset.url || SITE_URL;
+    var short = msg.replace(url, "").replace(/\s+$/, "").replace(/[:\s]+$/, "") || msg;  // the note without the link
+    var status = box.querySelector(".share-status");
+    var open = function (u) { window.open(u, "_blank", "noopener"); };
+    var e = encodeURIComponent;
+    switch (b.dataset.share) {
+      case "whatsapp": open("https://wa.me/?text=" + e(msg)); break;
+      case "telegram": open("https://t.me/share/url?url=" + e(url) + "&text=" + e(short)); break;
+      case "facebook": open("https://www.facebook.com/sharer/sharer.php?u=" + e(url)); break;
+      case "x": open("https://twitter.com/intent/tweet?text=" + e(short) + "&url=" + e(url)); break;
+      case "email": location.href = "mailto:?subject=" + e(box.dataset.subject) + "&body=" + e(msg); break;
+      case "native": navigator.share({ title: box.dataset.subject, text: short, url: url }).catch(function () {}); break;
+      case "copy":
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(msg).then(function () { status.textContent = "Message copied. Paste it anywhere."; },
+            function () { status.textContent = "Select the message above and copy it."; });
+        } else { status.textContent = "Select the message above and copy it."; }
+        break;
+    }
+  });
+
+  document.querySelectorAll("[data-share-slot]").forEach(function (el) {
+    el.innerHTML = shareBoxHTML({ heading: el.dataset.heading || undefined });
+    showNativeShare(el);
+  });
+
   window.TTC = {
     DATA: DATA, CATS: CATS, WEEKDAYS: WEEKDAYS, MONTHS: MONTHS, TODAY: TODAY,
     parseD: parseD, iso: iso, addDays: addDays, daysBetween: daysBetween, prepare: prepare,
     esc: esc, tagged: tagged, mapsURL: mapsURL, gcalURL: gcalURL, detailsURL: detailsURL,
     hostOf: hostOf, placeText: placeText, ICON: ICON, flag: flag,
-    supportBoxHTML: supportBoxHTML, hideSupport: hideSupport
+    supportBoxHTML: supportBoxHTML, hideSupport: hideSupport,
+    shareBoxHTML: shareBoxHTML, showNativeShare: showNativeShare, SITE_URL: SITE_URL
   };
 })();
