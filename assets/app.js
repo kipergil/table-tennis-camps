@@ -179,6 +179,7 @@
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
     out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
     cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5c0 1 1 1 1 2M12 3.5c0 1 1 1 1 2"/></svg>',
+    org: '<svg class="org-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
     globe: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
     pinSmall: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -385,6 +386,14 @@
   }
 
   // ---------- list ----------
+  // Organiser: the first line of every card; pressing it shows all their camps
+  function orgHTML(e) {
+    if (!e.organiser) return "";
+    return '<p class="row-org"><button type="button" class="org-btn" data-org="' + esc(e.organiser) + '" ' +
+      'title="Show all camps by ' + esc(e.organiser) + '">' + ICON.org +
+      '<span class="visually-hidden">Organiser: </span><span>' + esc(e.organiser) + '</span></button></p>';
+  }
+
   function rowHTML(e, opts) {
     opts = opts || {};
     // drop repeats such as "Amber Road, Singapore, Singapore"
@@ -402,11 +411,11 @@
     if (e.ages) facts.push("<li><b>Ages</b> " + esc(e.ages) + "</li>");
     if (e.level) facts.push("<li><b>Level</b> " + esc(e.level) + "</li>");
     if (e.price) facts.push("<li><b>Price</b> " + esc(e.price) + "</li>");
-    if (e.organiser && e.organiser !== e.venue) facts.push("<li><b>By</b> " + esc(e.organiser) + "</li>");
     var hasPin = e.lat != null && e.lng != null;
     return '<article class="row ' + (opts.tile ? "tile " : "") + 'cat-' + e._cat + '">' +
+      orgHTML(e) +
       '<div class="row-when">' +
-        '<span class="row-time">' + (e.time ? esc(e.time) : '<span class="visually-hidden">Time not given</span>') + '</span>' +
+        (e.time ? '<span class="row-time">' + esc(e.time) + '</span>' : '<span class="visually-hidden">Time not given</span>') +
         '<span class="tag">' + esc(e.category) + '</span>' +
       '</div>' +
       '<div class="row-body">' +
@@ -612,7 +621,8 @@
       var mk = L.marker([evs[0].lat, evs[0].lng], { icon: icon, count: evs.length, title: (evs[0].venue || evs[0].area || "Venue") + ", " + plural(evs.length, "camp", "camps"), keyboard: true });
       var name = evs[0].venue || evs[0].area || "";
       var pop = '<p class="pop-venue">' + flag(evs[0].country) + esc(name) + '</p>' + evs.map(function (e) {
-        return '<div class="pop-item cat-' + e._cat + '"><span class="tag">' + esc(e.category) + '</span>' +
+        return '<div class="pop-item cat-' + e._cat + '">' + (e.organiser ? '<p class="pop-org">' + esc(e.organiser) + '</p>' : "") +
+          '<span class="tag">' + esc(e.category) + '</span>' +
           '<h4>' + esc(e.title) + '</h4><p>' + esc(spanText(e)) + (e.time ? ", from " + esc(e.time) : "") + '</p>' +
           '<div class="pop-actions"><a class="btn primary" href="' + esc(tagged(e.url)) + '" target="_blank" rel="noopener">View</a>' +
           '<a class="btn" href="' + esc(gcalURL(e)) + '" target="_blank" rel="noopener">Add to calendar</a></div></div>';
@@ -715,6 +725,13 @@
       render();
       var sel = document.getElementById({ when: "when-sel", cat: "cat-sel", place: "place-sel" }[t.dataset.clear]);
       if (sel) sel.focus();
+      return;
+    }
+    if (t.dataset.org) {
+      state.q = t.dataset.org; qInput.value = state.q;
+      state.when = "all"; state.cat = ""; state.country = ""; state.city = "";
+      render();
+      document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     if (t.dataset.more) {
