@@ -14,7 +14,7 @@
   };
   var WEEKDAYS = C.WEEKDAYS, MONTHS = C.MONTHS, TODAY = C.TODAY;
   var parseD = C.parseD, iso = C.iso, addDays = C.addDays, daysBetween = C.daysBetween;
-  var esc = C.esc, mapsURL = C.mapsURL, gcalURL = C.gcalURL, flag = C.flag, ICON = C.ICON;
+  var esc = C.esc, gcalURL = C.gcalURL, flag = C.flag, ICON = C.ICON;
   function startOfWeek(d) { var x = new Date(d); var wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
 
   // ended items never show, even if the data is a day old
@@ -325,7 +325,7 @@
       '</div>' +
       '<div class="row-body">' +
         '<h3 class="row-title"><a href="' + esc(C.detailsURL(e)) + '">' + esc(e.title) + '</a></h3>' +
-        (placeTxt ? '<p class="row-venue">' + flag(e.country) + '<a href="' + esc(mapsURL(e)) + '" target="_blank" rel="noopener" aria-label="' + esc(placeTxt) + ' on Google Maps">' + esc(placeTxt) + '</a></p>' : "") +
+        (placeTxt ? '<p class="row-venue">' + flag(e.country) + '<span>' + esc(placeTxt) + '</span></p>' : "") +
         '<p class="row-span">' + (e.online ? "Online, " : "") + esc(spanText(e)) + '</p>' +
         (facts.length ? '<ul class="facts">' + facts.join("") + '</ul>' : "") +
         '<div class="actions">' +

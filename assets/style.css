@@ -289,7 +289,7 @@ a.org-btn { text-decoration: none; }
 .row-title a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .row-title a:hover { color: var(--link); }
 .row-venue { margin: 3px 0 0; font-size: .95rem; }
-.row-venue a { color: var(--muted); }
+.row-venue span { color: var(--muted); }
 .row-span { margin: 2px 0 0; font-size: .92rem; color: var(--muted); }
 .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: .88rem; }
 .facts li { color: var(--muted); }
