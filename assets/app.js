@@ -2,10 +2,9 @@
 (function () {
   "use strict";
 
-  var DATA = window.EVENTS_DATA || { events: [], categories: [] };
-  var EVENTS = DATA.events || [];
-  var CATS = DATA.categories && DATA.categories.length ? DATA.categories :
-    ["Holiday camp", "Adult & club camp", "High-performance camp", "Residential camp", "Skills clinic"];
+  var C = window.TTC;
+  var DATA = C.DATA;
+  var CATS = C.CATS;
   var CAT_PLURAL = {
     "Holiday camp": "holiday camps",
     "Adult & club camp": "adult & club camps",
@@ -13,33 +12,13 @@
     "Residential camp": "residential camps",
     "Skills clinic": "skills clinics"
   };
-  var UTM_SOURCE = "tabletenniscamps";
-  var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
-    "August", "September", "October", "November", "December"];
-
-  // ---------- dates (all local, date-only) ----------
-  function parseD(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function iso(d) {
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-  function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  var WEEKDAYS = C.WEEKDAYS, MONTHS = C.MONTHS, TODAY = C.TODAY;
+  var parseD = C.parseD, iso = C.iso, addDays = C.addDays, daysBetween = C.daysBetween;
+  var esc = C.esc, mapsURL = C.mapsURL, gcalURL = C.gcalURL, flag = C.flag, ICON = C.ICON;
   function startOfWeek(d) { var x = new Date(d); var wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
-  function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
-  var TODAY = new Date(); TODAY = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate());
 
-  EVENTS.forEach(function (e, i) {
-    e._i = i;
-    e._s = parseD(e.start);
-    e._e = parseD(e.end || e.start);
-    e._days = daysBetween(e._s, e._e) + 1;
-    e._cat = Math.max(0, CATS.indexOf(e.category));
-    e.city = e.city || "";
-    e._hay = [e.title, e.summary, e.venue, e.area, e.address, e.country, e.city, e.organiser, e.category, e.ages, e.level]
-      .join(" ").toLowerCase();
-  });
   // ended items never show, even if the data is a day old
-  EVENTS = EVENTS.filter(function (e) { return e._e >= TODAY; });
+  var EVENTS = C.prepare(DATA.events || []).filter(function (e) { return e._e >= TODAY; });
 
   var DATE_FILTERS = [
     { key: "all", label: "All upcoming" },
@@ -109,39 +88,6 @@
   }
 
   // ---------- helpers ----------
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-  function tagged(url) {
-    if (!url) return url;
-    try {
-      var u = new URL(url);
-      if (!u.searchParams.has("utm_source")) u.searchParams.set("utm_source", UTM_SOURCE);
-      if (!u.searchParams.has("utm_medium")) u.searchParams.set("utm_medium", "referral");
-      return u.toString();
-    } catch (err) { return url; }
-  }
-  function mapsURL(e) {
-    if (e.lat != null && e.lng != null) {
-      return "https://www.google.com/maps/search/?api=1&query=" + e.lat + "," + e.lng;
-    }
-    var q = [e.venue, e.address || e.area, e.country].filter(Boolean).join(", ");
-    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
-  }
-  function gcalURL(e) {
-    var s = e.start.replace(/-/g, ""), end = iso(addDays(e._e, 1)).replace(/-/g, "");
-    var details = (e.summary ? e.summary + "\n\n" : "") +
-      (e.time ? "Starts " + e.time + " (local time).\n" : "") +
-      "Check the details and book: " + e.url;
-    var loc = [e.venue, e.address || e.area, e.country].filter(Boolean).join(", ");
-    return "https://calendar.google.com/calendar/render?action=TEMPLATE" +
-      "&text=" + encodeURIComponent(e.title) +
-      "&dates=" + s + "/" + end +
-      "&details=" + encodeURIComponent(details) +
-      (loc ? "&location=" + encodeURIComponent(loc) : "");
-  }
   function fmtShort(d, withYear) {
     return WEEKDAYS[d.getDay()].slice(0, 3) + " " + d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3) +
       (withYear ? " " + d.getFullYear() : "");
@@ -174,36 +120,6 @@
   }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
-  var ICON = {
-    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>',
-    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
-    out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
-    cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5c0 1 1 1 1 2M12 3.5c0 1 1 1 1 2"/></svg>',
-    globe: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
-    pinSmall: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
-    x: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
-  };
-
-  // ---------- flags (flag-icons SVGs, decorative: the country is always written out) ----------
-  var COUNTRY_CODES = {
-    "Argentina": "ar", "Australia": "au", "Austria": "at", "Belgium": "be", "Brazil": "br",
-    "Bulgaria": "bg", "Canada": "ca", "Chile": "cl", "China": "cn", "Croatia": "hr", "Cyprus": "cy",
-    "Czech Republic": "cz", "Czechia": "cz", "Denmark": "dk", "England": "gb-eng", "Estonia": "ee",
-    "Finland": "fi", "France": "fr", "Germany": "de", "Greece": "gr", "Hong Kong": "hk",
-    "Hungary": "hu", "Iceland": "is", "India": "in", "Ireland": "ie", "Israel": "il", "Italy": "it",
-    "Japan": "jp", "Latvia": "lv", "Lithuania": "lt", "Luxembourg": "lu", "Malaysia": "my",
-    "Malta": "mt", "Mexico": "mx", "Netherlands": "nl", "New Zealand": "nz", "Norway": "no",
-    "Philippines": "ph", "Poland": "pl", "Portugal": "pt", "Qatar": "qa", "Romania": "ro",
-    "Scotland": "gb-sct", "Serbia": "rs", "Singapore": "sg", "Slovakia": "sk", "Slovenia": "si",
-    "South Africa": "za", "South Korea": "kr", "Spain": "es", "Sweden": "se", "Switzerland": "ch",
-    "Taiwan": "tw", "Thailand": "th", "Turkey": "tr", "Ukraine": "ua", "United Arab Emirates": "ae",
-    "United Kingdom": "gb", "United States": "us", "Wales": "gb-wls"
-  };
-  function flag(country) {
-    var c = COUNTRY_CODES[country];
-    return c ? '<span class="fi fi-' + c + ' flag" aria-hidden="true"></span>' : "";
-  }
 
   // ---------- filtering ----------
   function matchQ(e) {
@@ -385,74 +301,62 @@
   }
 
   // ---------- list ----------
+  // Organiser: the first line of every card; pressing it shows all their camps
+  function orgHTML(e) {
+    if (!e.organiser) return "";
+    return '<p class="row-org"><button type="button" class="org-btn" data-org="' + esc(e.organiser) + '" ' +
+      'title="Show all camps by ' + esc(e.organiser) + '">' + ICON.org +
+      '<span class="visually-hidden">Organiser: </span><span>' + esc(e.organiser) + '</span></button></p>';
+  }
+
   function rowHTML(e, opts) {
     opts = opts || {};
-    // drop repeats such as "Amber Road, Singapore, Singapore"
-    var seen = {};
-    var place = [];
-    [e.venue, e.area, e.country].forEach(function (x) {
-      (x || "").split(",").forEach(function (part) {
-        var k = part.trim().toLowerCase();
-        if (k && !seen[k]) { seen[k] = true; place.push(part.trim()); }
-      });
-    });
-    // avoid repeating the country when the area already names it
-    var placeTxt = place.join(", ");
+    var placeTxt = C.placeText(e);
     var facts = [];
     if (e.ages) facts.push("<li><b>Ages</b> " + esc(e.ages) + "</li>");
     if (e.level) facts.push("<li><b>Level</b> " + esc(e.level) + "</li>");
     if (e.price) facts.push("<li><b>Price</b> " + esc(e.price) + "</li>");
-    if (e.organiser && e.organiser !== e.venue) facts.push("<li><b>By</b> " + esc(e.organiser) + "</li>");
     var hasPin = e.lat != null && e.lng != null;
     return '<article class="row ' + (opts.tile ? "tile " : "") + 'cat-' + e._cat + '">' +
+      orgHTML(e) +
       '<div class="row-when">' +
-        '<span class="row-time">' + (e.time ? esc(e.time) : '<span class="visually-hidden">Time not given</span>') + '</span>' +
+        (e.time ? '<span class="row-time">' + esc(e.time) + '</span>' : '<span class="visually-hidden">Time not given</span>') +
         '<span class="tag">' + esc(e.category) + '</span>' +
       '</div>' +
       '<div class="row-body">' +
-        '<h3 class="row-title"><a href="' + esc(tagged(e.url)) + '" target="_blank" rel="noopener">' + esc(e.title) + '</a></h3>' +
+        '<h3 class="row-title"><a href="' + esc(C.detailsURL(e)) + '">' + esc(e.title) + '</a></h3>' +
         (placeTxt ? '<p class="row-venue">' + flag(e.country) + '<a href="' + esc(mapsURL(e)) + '" target="_blank" rel="noopener" aria-label="' + esc(placeTxt) + ' on Google Maps">' + esc(placeTxt) + '</a></p>' : "") +
         '<p class="row-span">' + (e.online ? "Online, " : "") + esc(spanText(e)) + '</p>' +
-        (e.summary ? '<p class="row-summary" id="sum-' + e._i + (opts.tile ? "-t" : "") + '">' + esc(e.summary) + '</p>' +
-          '<button type="button" class="more-btn" data-more="sum-' + e._i + (opts.tile ? "-t" : "") + '" aria-expanded="false" ' +
-          'aria-controls="sum-' + e._i + (opts.tile ? "-t" : "") + '" hidden>Show more</button>' : "") +
         (facts.length ? '<ul class="facts">' + facts.join("") + '</ul>' : "") +
         '<div class="actions">' +
           '<a class="btn" href="' + esc(gcalURL(e)) + '" target="_blank" rel="noopener">' + ICON.cal +
             '<span class="long">Add to calendar</span><span class="short">Calendar</span></a>' +
           (hasPin ? '<button type="button" class="btn" data-pin="' + e._i + '">' + ICON.pin +
             '<span class="long">Venue on map</span><span class="short">Map</span></button>' : "") +
-          '<a class="btn primary" href="' + esc(tagged(e.url)) + '" target="_blank" rel="noopener" aria-label="View ' + esc(e.title) + ' (opens the organiser page)">View' + ICON.out + '</a>' +
+          '<a class="btn primary" href="' + esc(C.detailsURL(e)) + '" aria-label="Details: ' + esc(e.title) + '">Details' + ICON.arrow + '</a>' +
         '</div>' +
       '</div>' +
     '</article>';
   }
 
   // ---------- Ko-fi support box ----------
-  var KOFI_URL = "https://ko-fi.com/kipergil";
-  var SUPPORT_KEY = "ttc-support-hidden-until";
-  function supportHidden() {
-    try { return Number(localStorage.getItem(SUPPORT_KEY) || 0) > Date.now(); } catch (err) { return false; }
+  // share the site, or the filtered list the visitor is looking at
+  function listShareBox() {
+    var filtered = state.when !== "all" || state.cat || state.country || state.city || state.q;
+    if (!filtered) return C.shareBoxHTML();
+    var head = document.getElementById("heading").textContent;
+    var what = head.charAt(0).toLowerCase() + head.slice(1);
+    return C.shareBoxHTML({
+      url: location.href,
+      subject: head + " · Table Tennis Camps",
+      message: "Hi! I found this list of " + what + " on Table Tennis Camps, a free site updated every Friday. " +
+        "Thought you might like it: " + location.href
+    });
   }
-  function supportBoxHTML() {
-    if (supportHidden()) return "";
-    return '<aside class="support-box" aria-labelledby="support-h">' +
-      '<span class="support-ball" aria-hidden="true"></span>' +
-      '<div class="support-body">' +
-        '<h3 id="support-h">Found your next camp here?</h3>' +
-        '<p>I build Table Tennis Camps and other free tools in my spare time: no ads, no paywall, no sign-up. ' +
-        'If this saved you hours of searching, a coffee keeps the camps coming every week.</p>' +
-        '<div class="support-actions">' +
-          '<a class="support-cta" href="' + KOFI_URL + '" target="_blank" rel="noopener">' + ICON.cup +
-            '<span>Support me on Ko-fi</span></a>' +
-          '<button type="button" class="support-hide" data-support-hide="1">Hide for now</button>' +
-        '</div>' +
-      '</div>' +
-    '</aside>';
-  }
+
   function renderSupportSlot() {
     var slot = document.getElementById("support-slot");
-    if (slot) slot.innerHTML = state.view === "list" ? "" : supportBoxHTML();
+    if (slot) slot.innerHTML = state.view === "list" ? "" : listShareBox() + C.supportBoxHTML();
   }
 
   function dayHead(d) {
@@ -477,13 +381,15 @@
     });
     order.sort();
     var h = "";
-    var boxAt = Math.min(3, order.length);  // after the 3rd day, or at the end of a short list
+    var boxAt = Math.min(3, order.length);  // Ko-fi: after the 3rd day, or at the end of a short list
+    var shareAt = order.length > 8 ? 8 : -1;  // send-to-a-friend: further down, never next to the Ko-fi box
     order.forEach(function (k, i) {
       h += '<section class="day" aria-label="' + esc(rangeText(parseD(k), parseD(k))) + '">' + dayHead(parseD(k)) +
         '<div class="day-items">' + groups[k].map(function (e) { return rowHTML(e); }).join("") + '</div></section>';
-      if (i + 1 === boxAt) h += supportBoxHTML();
+      if (i + 1 === boxAt) h += C.supportBoxHTML();
+      if (i + 1 === shareAt) h += listShareBox();
     });
-    if (!order.length) h += supportBoxHTML();
+    if (!order.length) h += C.supportBoxHTML();
     if (long.length) {
       h += '<section class="long-strip" aria-labelledby="long-h"><h3 id="long-h">Already running</h3>' +
         '<p>Longer camps that have started and still take bookings for the remaining days or the next intake.</p>' +
@@ -547,15 +453,6 @@
     void phone;
     if (calSelected) renderCalDay(list, parseD(calSelected));
   }
-  // Show the "Show more" toggle only where the 2-line clamp actually hides text
-  function checkClamps(root) {
-    (root || document).querySelectorAll(".row-summary").forEach(function (p) {
-      var btn = document.querySelector('[data-more="' + p.id + '"]');
-      if (!btn || p.classList.contains("expanded")) return;
-      btn.hidden = p.scrollHeight <= p.clientHeight + 1;
-    });
-  }
-
   function renderCalDay(list, d) {
     var evs = list.filter(function (e) { return inDay(e, d); });
     var el = document.getElementById("cal-list");
@@ -563,7 +460,6 @@
     el.innerHTML = '<h3>' + rangeText(d, d) + ': ' + plural(evs.length, "camp", "camps") + '</h3>' +
       (evs.length ? '<div class="day-items">' + evs.map(function (e) { return rowHTML(e); }).join("") + '</div>' :
         '<p class="results-sub">No camps on this day with the current filters.</p>');
-    checkClamps(el);
   }
 
   // ---------- map ----------
@@ -612,9 +508,10 @@
       var mk = L.marker([evs[0].lat, evs[0].lng], { icon: icon, count: evs.length, title: (evs[0].venue || evs[0].area || "Venue") + ", " + plural(evs.length, "camp", "camps"), keyboard: true });
       var name = evs[0].venue || evs[0].area || "";
       var pop = '<p class="pop-venue">' + flag(evs[0].country) + esc(name) + '</p>' + evs.map(function (e) {
-        return '<div class="pop-item cat-' + e._cat + '"><span class="tag">' + esc(e.category) + '</span>' +
+        return '<div class="pop-item cat-' + e._cat + '">' + (e.organiser ? '<p class="pop-org">' + esc(e.organiser) + '</p>' : "") +
+          '<span class="tag">' + esc(e.category) + '</span>' +
           '<h4>' + esc(e.title) + '</h4><p>' + esc(spanText(e)) + (e.time ? ", from " + esc(e.time) : "") + '</p>' +
-          '<div class="pop-actions"><a class="btn primary" href="' + esc(tagged(e.url)) + '" target="_blank" rel="noopener">View</a>' +
+          '<div class="pop-actions"><a class="btn primary" href="' + esc(C.detailsURL(e)) + '">Details</a>' +
           '<a class="btn" href="' + esc(gcalURL(e)) + '" target="_blank" rel="noopener">Add to calendar</a></div></div>';
       }).join("");
       mk.bindPopup(pop, { maxWidth: 300, maxHeight: 320 });
@@ -642,6 +539,10 @@
     renderFilters();
     renderHeading(list);
     document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === state.view)); });
+    // top menu: Camps / Calendar / Map follow the current view
+    document.querySelectorAll(".menu [data-nav]").forEach(function (a) {
+      if (a.dataset.nav === state.view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
     ["list", "calendar", "map"].forEach(function (v) { document.getElementById("view-" + v).hidden = v !== state.view; });
     if (state.view === "list") renderList(list);
     if (state.view === "calendar") renderCalendar(list);
@@ -658,7 +559,7 @@
       if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - 16);
     });
     renderSupportSlot();
-    checkClamps();
+    C.showNativeShare();
     var qc = document.getElementById("q-clear");
     qc.hidden = !state.q;
     writeURL();
@@ -690,6 +591,13 @@
     var t = ev.target.closest("button, a");
     if (!t) return;
     if (t.dataset.view) { state.view = t.dataset.view; render(); return; }
+    if (t.dataset.nav && /^(list|calendar|map)$/.test(t.dataset.nav) && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
+      ev.preventDefault();  // already on the list page: switch view in place
+      state.view = t.dataset.nav;
+      render();
+      document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     if (t.dataset.when && t.matches(".chip, .kpi-btn")) {
       var key = t.dataset.when;
       state.when = state.when === key ? "all" : key;
@@ -717,16 +625,15 @@
       if (sel) sel.focus();
       return;
     }
-    if (t.dataset.more) {
-      var sp = document.getElementById(t.dataset.more);
-      var open = sp.classList.toggle("expanded");
-      t.setAttribute("aria-expanded", String(open));
-      t.textContent = open ? "Show less" : "Show more";
+    if (t.dataset.org) {
+      state.q = t.dataset.org; qInput.value = state.q;
+      state.when = "all"; state.cat = ""; state.country = ""; state.city = "";
+      render();
+      document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     if (t.dataset.supportHide) {
-      try { localStorage.setItem(SUPPORT_KEY, String(Date.now() + 30 * 86400000)); } catch (err) {}
-      document.querySelectorAll(".support-box").forEach(function (x) { x.remove(); });
+      C.hideSupport();
       var hd = document.getElementById("heading");
       if (hd) hd.focus({ preventScroll: true });
       return;
@@ -787,9 +694,6 @@
       document.getElementById("place-sel").focus();
     }
   });
-  var clampTimer;
-  window.addEventListener("resize", function () { clearTimeout(clampTimer); clampTimer = setTimeout(checkClamps, 150); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { checkClamps(); });
   var lastPhone = window.matchMedia("(max-width: 720px)").matches;
   window.addEventListener("resize", function () {
     var p = window.matchMedia("(max-width: 720px)").matches;

@@ -16,15 +16,21 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
-<header class="masthead">
-  <div class="wrap">
-    <div class="brand">
-      <span class="brand-ball" aria-hidden="true"></span>
-      <p class="site-name"><a href="./">Table Tennis Camps</a></p>
+<header class="site-header">
+  <nav class="topbar" aria-label="Main">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./"><span class="brand-ball" aria-hidden="true"></span><span class="brand-name">Table Tennis Camps</span></a>
+      <ul class="menu"><li><a href="./" data-nav="list">Camps</a></li><li><a href="./?view=calendar" data-nav="calendar">Calendar</a></li><li><a href="./?view=map" data-nav="map">Map</a></li><li><a href="about.html" data-nav="about" aria-current="page">About</a></li></ul>
+      <a class="topbar-support" href="https://ko-fi.com/kipergil" target="_blank" rel="noopener" aria-label="Support Table Tennis Camps on Ko-fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5c0 1 1 1 1 2M12 3.5c0 1 1 1 1 2"/></svg><span>Support</span></a>
     </div>
-    <p class="tagline">About the feed, and how to get the most out of it.</p>
+  </nav>
+  <div class="hero hero--compact">
+    <div class="wrap hero-inner">
+      <p class="hero-title">How Table Tennis Camps works</p>
+      <p class="tagline">About the feed, and how to get the most out of it.</p>
+    </div>
+    <span class="hero-ball" aria-hidden="true"></span>
   </div>
-  <div class="net" aria-hidden="true"></div>
 </header>
 
 <main id="content" tabindex="-1">
@@ -45,6 +51,8 @@
 
     <h2>How to use it</h2>
     <ul>
+      <li><strong>The menu</strong> at the top takes you to the camp list, the calendar, the map or this page from anywhere on the site.</li>
+      <li><strong>Send to a friend</strong>: the boxes with a paper-plane icon, on the list, under the calendar and map, and on every camp's page, come with a ready-made message you can edit, then send by WhatsApp, email, Telegram, Facebook or X, or copy.</li>
       <li><strong>Search</strong> looks through titles, descriptions, venues, towns, countries and organisers. Press the ✕ or <kbd>Esc</kbd> to clear it.</li>
       <li><strong>List, Calendar and Map</strong> switch between views. Your filters carry across all three.</li>
       <li><strong>Date filters</strong>: This week, Next week, This month, Next month and Later. A camp that runs over several days counts on every day it runs, so a winter camp that started yesterday still shows under This week. Press a selected filter again to clear it.</li>
@@ -53,7 +61,7 @@
       <li><strong>Pills or menus</strong>: "Use menus" swaps the chips for two drop-down menus, which some people find easier with a keyboard or screen reader. Your choice is remembered in this browser.</li>
       <li><strong>The boxes in the header</strong> marked "on this week" and "on this month" apply that date filter when you press them.</li>
       <li><strong>Share a view</strong>: every filter is saved in the page address, so you can copy the link to send exactly what you're looking at.</li>
-      <li><strong>On each listing</strong>, the title and the View button open the organiser's page. The venue opens Google Maps. "Add to calendar" opens a pre-filled Google Calendar event. "Venue on map" shows the camp on this site's map.</li>
+      <li><strong>On each listing</strong>, the organiser is the first line; press it to see all their camps. The title and the Details button open the camp's own page with everything about it: full description, key facts, a map, other camps by the same organiser, and a big button to the organiser's original page. The venue opens Google Maps. "Add to calendar" opens a pre-filled Google Calendar event. "Venue on map" shows the camp on this site's map.</li>
       <li><strong>Calendar</strong>: weeks start on Monday. Select a day to list everything on it. When a date filter is set, its days are outlined and the rest are dimmed.</li>
       <li><strong>Map</strong>: one pin per venue, coloured by the most common type of camp there. Numbers on clusters count camps, not venues. A camp only gets a pin when its exact venue could be confirmed.</li>
       <li><strong>Already running</strong>: longer camps that have already started are grouped at the end of the list.</li>
@@ -66,6 +74,8 @@
     <p>Table Tennis Camps is free to use, with no ads, no tracking of who you are and no accounts. It's one of several small tools I'm building, and it's run in my spare time. If it's helped you find a camp, you can support the work on Ko-fi.</p>
     <p><a class="kofi" href="https://ko-fi.com/kipergil" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 4.5c0 1 1 1 1 2M12 4.5c0 1 1 1 1 2"/></svg><span>Buy me a coffee on Ko-fi</span></a></p>
 
+    <div data-share-slot data-heading="Tell a friend about Table Tennis Camps"></div>
+
     <h2>Something missing or wrong?</h2>
     <p>If you run a camp or know of one that isn't here, the quickest way to get it listed is to make sure it has a public page with the dates (including the year), the venue address and a way to book, such as a club website, a federation calendar or a ticket site. Pages like that are picked up during the weekly check, every Friday. If a listing is wrong, the organiser's page is always the one to trust, and corrections there will appear here after the next Friday refresh.</p>
 
@@ -75,9 +85,11 @@
 
 <footer class="site-foot">
   <div class="wrap">
-    <p>Listings are gathered automatically from public pages, can change and may contain errors. Check the original page through the camp title or the View button.</p>
+    <p>Listings are gathered automatically from public pages, can change and may contain errors. Open a camp and use its button to check the organiser's page.</p>
     <p class="support"><a class="kofi" href="https://ko-fi.com/kipergil" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 4.5c0 1 1 1 1 2M12 4.5c0 1 1 1 1 2"/></svg><span>Support on Ko-fi</span></a> Table Tennis Camps is free, with no ads and no accounts. If it saved you some searching, a coffee helps keep it and the other tools I'm building going.</p>
   </div>
 </footer>
+<script src="data/events.js"></script>
+<script src="assets/common.js" defer></script>
 </body>
 </html>
