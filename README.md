@@ -5,28 +5,89 @@ holiday camps, adult and club camps, high-performance camps, residential camps a
 skills clinics. Free, no accounts, refreshed every Friday. Every listing links to
 a public organiser or booking page.
 
-A static site: plain HTML, CSS and JS with no build step, deployed on Vercel from `main`.
-`index.html` also works opened straight from disk, because the data is loaded from
-`data/events.js`.
+Live at https://table-tennis-camps.vercel.app, deployed on Vercel from `main`.
+
+## How it fits together
+
+```
+scrapers + hand-checked camps ──> scripts/update_events.py ──> Directus (tt-camps folder)
+                                                                    │
+                       Next.js 16 on Vercel  <── read-only token ───┘  (pages refresh every 15 min)
+```
+
+- **Data**: Directus at https://directus-kips-u25134.vm.elestio.app, folder **tt-camps**,
+  collections prefixed `ttc_`. Nothing else in that Directus instance is touched.
+- **Site**: Next.js 16 (App Router, React 19). Every page is rendered on the server
+  with full metadata, JSON-LD and Open Graph tags, and regenerated from Directus every
+  15 minutes (ISR), so new camps go live without a deploy. The interactive list,
+  calendar, map and filters are the original plain-JS scripts in `public/js/`, which
+  take over after the server-rendered list loads.
+- **Refresh**: a scheduled Claude task runs `REFRESH.md` every Friday at 07:13
+  Europe/London. It writes to Directus only; nothing is committed to git.
+
+## Directus collections (folder `tt-camps`)
+
+| Collection | What it holds |
+| --- | --- |
+| `ttc_camps` | Every camp ever listed. `status` is `published` (upcoming and still on its source), `archived` (ended, or dropped out of its source) or `hidden` (a false match). Each has a permanent `slug` for `/camps/<slug>`, plus `origin`, `first_seen`, `last_seen` and `archived_at`. Rows are never deleted. |
+| `ttc_curated_camps` | Hand-checked camps from sources that can't be scraped (`published` or `draft`) |
+| `ttc_exclusions` | IDs or URLs of scraped false matches |
+| `ttc_geocache` | Verified coordinates by query, so venues aren't geocoded twice |
+| `ttc_settings` | Singleton: `feed_updated`, `feed_count` |
+| `ttc_pages` | Editable page text (`about`) |
+
+Two scoped accounts, created by `scripts/directus/apply-schema.ts`:
+
+- **TT Camps Site**: read-only on `ttc_camps`, `ttc_pages` and `ttc_settings`. Its token
+  is the Vercel `DIRECTUS_TOKEN`.
+- **TT Camps Service**: read and write on all `ttc_*` collections (no delete on
+  `ttc_camps`). For running the scripts outside the Claude cloud environment.
+
+To recreate or extend the schema (idempotent; needs an admin token):
+
+```bash
+DIRECTUS_TOKEN=<admin> pnpm directus:apply-schema
+```
+
+## Archived camps
+
+Ended camps, and camps that disappear from their source, are archived, never
+deleted. Their page stays at the same URL with a "This camp has ended" or "no longer
+listed" banner and links to the organiser's upcoming camps, and stays in
+`/sitemap.xml`. They never appear in the list, calendar, map, search, counts or
+"more camps" links.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `about.html` | The site |
-| `assets/style.css`, `assets/app.js` | Styles and behaviour (Leaflet and markercluster come from cdnjs) |
-| `scripts/update_events.py` | Rebuilds the data (Python standard library only, no API keys) |
-| `data/curated.json` | Hand-checked camps from sources that can't be scraped |
-| `data/excluded.json` | IDs of scraped false matches to hide |
-| `data/events.json`, `data/events.js` | Generated feed (`window.EVENTS_DATA = …`) |
-| `data/geocache.json` | Verified coordinates, so venues aren't geocoded twice |
+| `src/app/` | Routes: `/`, `/calendar`, `/map`, `/camps/[slug]`, `/about`, `/sitemap.xml`, `/robots.txt`, `/data/events.json`; `/event.html?id=` redirects to the camp's page |
+| `src/lib/` | Directus client (`directus.ts`), data access (`data.ts`), SEO helpers and JSON-LD (`seo.ts`) |
+| `src/components/` | Server-rendered header, footer, list and boxes |
+| `public/js/` | Browser behaviour: `common.js`, `app.js` (list, calendar, map, filters), `camp.js` |
+| `public/style.css` | All styles |
+| `scripts/update_events.py` | Scrapes, merges, geocodes and syncs `ttc_camps` (Python standard library only) |
+| `scripts/ttc_data.py` | Export and import the curated camps and exclusions as JSON |
+| `scripts/ttc_directus.py` | Small Directus client used by the scripts |
+| `scripts/migrate_to_directus.py` | One-off import of the old `data/` files from git history |
 | `REFRESH.md` | The weekly refresh playbook |
+
+## Running locally
+
+```bash
+pnpm install
+DIRECTUS_TOKEN=<site token> pnpm dev      # http://localhost:3000
+pnpm build && pnpm typecheck
+```
+
+Vercel environment variables: `DIRECTUS_TOKEN` (the site token, sensitive),
+`DIRECTUS_URL`, and `NEXT_PUBLIC_SITE_URL` (production). No token is ever committed.
 
 ## Data pipeline
 
 ```bash
 python3 scripts/update_events.py            # full run (about a minute)
-python3 scripts/update_events.py --offline  # rebuild from curated.json + cache only
+python3 scripts/update_events.py --dry-run  # fetch and merge, print the changes, write nothing
 ```
 
 Automatic sources, each in its own function that logs and skips on failure:
@@ -47,7 +108,8 @@ Automatic sources, each in its own function that logs and skips on failure:
 - **Butterfly Online** camp directory (US and Canada clubs), using only headings with a full date range and a year.
 
 If every primary source loads zero pages, the network is blocked and the script
-exits non-zero without writing anything. Sites that block scripts or have no
+exits with code 2 without writing anything. If more than half of the live camps
+would be archived at once, it exits with code 4, also without writing. Sites that block scripts or have no
 reliable dates (B75, Hennebont, Urban TT, BriBar, ETTU, MasterSpin and ZonaTT in Spain,
 Fokusleiren and Laksevåg in Norway, HiTT and MITTC in Malta, and others) are checked by
 hand every week, along with the public Facebook group "Table Tennis Training Camps".
@@ -60,7 +122,7 @@ Relevance: a table tennis keyword *and* a camp keyword must appear, and an
 Category: strong title wording first, then the description, then the number
 of days.
 
-Merge: curated wins; ended items are dropped; duplicates are matched by
+Merge: curated wins; duplicates are matched by
 date + normalised title, link + date, or date + time + venue.
 
 Geocoding: UK postcodes via postcodes.io (bulk, then the terminated-postcodes
@@ -75,6 +137,8 @@ so Grantham isn't filed under its district).
 
 ## Weekly refresh
 
-A scheduled Claude task runs `REFRESH.md` every Friday at 07:13 Europe/London.
-The script needs no keys, so a GitHub Actions cron could run it as a backup.
-That backup is not set up yet.
+A scheduled Claude task follows `REFRESH.md` every Friday at 07:13 Europe/London:
+it runs the script, checks the manual sources and the web for new camps, updates the
+curated list and exclusions through `scripts/ttc_data.py`, and runs the script again.
+In the Claude cloud environment the Directus credential is injected by the network
+proxy; elsewhere set `DIRECTUS_TOKEN` to the TT Camps Service token.

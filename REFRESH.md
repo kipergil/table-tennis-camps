@@ -5,7 +5,25 @@ feed of **upcoming table tennis camps worldwide, for every age and level**, wher
 every listing comes from a public page anyone can open. Never invent or guess data:
 leave a field empty rather than fill it from memory.
 
-## 1. Get up to date
+All data lives in Directus (https://directus-kips-u25134.vm.elestio.app), in the
+**tt-camps** folder. Only touch the `ttc_*` collections; never read or change any
+other collection. Nothing is committed to git: the site reads Directus and picks up
+changes within 15 minutes, with no deploy.
+
+| Collection | Written by | What it holds |
+| --- | --- | --- |
+| `ttc_camps` | `update_events.py` only | Every camp ever listed. Status `published`, `archived` (ended or gone from its source; the page stays up and in the sitemap) or `hidden`. Never deleted. |
+| `ttc_curated_camps` | you, via `ttc_data.py` | Hand-checked camps from sources that can't be scraped |
+| `ttc_exclusions` | you, via `ttc_data.py` | IDs or URLs of scraped false matches to hide |
+| `ttc_geocache` | `update_events.py` | Verified coordinates |
+| `ttc_settings` | `update_events.py` | Last update time and count |
+| `ttc_pages` | by hand in Directus | The About page text |
+
+Credentials: in the Claude cloud environment the Directus credential is injected
+by the network proxy, so no token is needed. Anywhere else, set `DIRECTUS_TOKEN`
+to the "TT Camps Service" token. Never print a token or commit one.
+
+## 1. Get the scripts
 
 ```bash
 git checkout main && git pull --ff-only origin main
@@ -19,11 +37,16 @@ python3 scripts/update_events.py
 
 - It takes about a minute. Automatic sources: Cooke & Deaton, Tom Lodziak,
   Borussia Düsseldorf (TT-Schule courses and kids' holiday camps), Table Tennis
-  America, Maryland Table Tennis Center, Paddle Palace, TT Camps Hungary and the
-  Butterfly Online directory.
-- If it exits non-zero, every primary source (Cooke & Deaton, Lodziak, Borussia
-  TT-Schule) loaded zero pages, which means the network is blocked. **Stop.** Don't
-  hand-edit events.json and don't commit. Report the failure.
+  America, Maryland Table Tennis Center, Paddle Palace, TT Camps Hungary, the
+  Spanish federation (RFETM) agenda, Bordtennis Danmark, Nordic Table Tennis and
+  the Butterfly Online directory.
+- It merges them with the curated camps, geocodes, and syncs `ttc_camps`: new and
+  changed camps are published, camps that ended or vanished from their source are
+  archived.
+- Exit codes: **2** means every primary source (Cooke & Deaton, Lodziak, Borussia
+  TT-Schule) loaded zero pages, so the network is blocked; **4** means more than half
+  of the published camps would be archived at once, so a source probably broke.
+  In both cases nothing was written. **Stop** and report the failure.
 - Read the `[update]` log lines. If a source reports 0 items when it used to report
   several, open its page and check whether the layout changed.
 
@@ -84,7 +107,7 @@ Manual source groups to check every week (sites that can't be scraped reliably):
    camps and classes (butterflyonline.com/we-are-butterfly/camps-classes/, for clubs
    whose dates the script couldn't parse), and Expert Table Tennis camp reviews
    (experttabletennis.com).
-5. **Camps already in curated.json**: HITTA (Katy, TX), GTTC Academy (Toronto),
+5. **Camps already in the curated list**: HITTA (Katy, TX), GTTC Academy (Toronto),
    Chinese Swimming Club (Singapore), and Table Tennis Australia's National Hopes
    Pathways Camps. Check that they're still on and look for new dates.
 6. **Facebook group "Table Tennis Training Camps"**
@@ -102,7 +125,17 @@ Manual source groups to check every week (sites that can't be scraped reliably):
    `table tennis training camp <year>`, `Tischtennis Camp <year>`,
    `stage tennis de table <year>` and `bordtennisläger <year>`.
 
-Add each new camp to `data/curated.json` with every field the page supports:
+Export the curated camps, edit the file, then import it:
+
+```bash
+mkdir -p /tmp/ttc
+python3 scripts/ttc_data.py export curated > /tmp/ttc/curated.json
+# edit /tmp/ttc/curated.json
+python3 scripts/ttc_data.py import curated /tmp/ttc/curated.json --dry-run
+python3 scripts/ttc_data.py import curated /tmp/ttc/curated.json
+```
+
+Add each new camp as an object with every field the page supports:
 
 ```json
 {
@@ -126,34 +159,35 @@ Add each new camp to `data/curated.json` with every field the page supports:
   training trips are Residential camp. One-day or single-skill sessions are
   Skills clinic.
 
+- A curated camp you remove from the file is set to `draft` in Directus, not
+  deleted, and its listing is archived on the next run.
+
 ## 4. Tidy up
 
-- Remove curated entries whose `end` date has passed. The script also hides them,
-  but keep the file short.
-- If a scraped item isn't really a camp, add its `id` from `data/events.json` to
-  `data/excluded.json`.
+- Remove curated entries whose `end` date has passed (the script archives them
+  anyway, but keep the list short).
+- If a scraped item isn't really a camp, add its `id` (from the site's
+  `/data/events.json`) to the exclusions and it is hidden on the next run:
+
+  ```bash
+  python3 scripts/ttc_data.py export excluded > /tmp/ttc/excluded.json
+  # add the id to the list
+  python3 scripts/ttc_data.py import excluded /tmp/ttc/excluded.json
+  ```
 - If a curated camp's page now shows different details (moved, cancelled, sold out
   with no waiting list), update or remove the entry.
 
-## 5. Rebuild and check
+## 5. Sync and check
 
 ```bash
 python3 scripts/update_events.py
-python3 -c "import json; d=json.load(open('data/events.json')); print(d['count'], 'camps')"
+curl -s https://table-tennis-camps.vercel.app/data/events.json | python3 -c "import json,sys; print(json.load(sys.stdin)['count'], 'camps live')"
 ```
 
-The count should be similar to last week's. A sudden large drop means a source broke,
-so investigate before committing.
+The `feed:` log line gives the number of live camps; it should be similar to last
+week's. The live count catches up within 15 minutes.
 
-## 6. Commit and push
+## 6. Report
 
-Commit **only** `data/`:
-
-```bash
-git add data/
-git commit -m "Weekly refresh $(date +%F)"
-git push origin main
-```
-
-Vercel redeploys main automatically. If the push is refused, the repo isn't attached
-to the scheduled task: report it instead of retrying.
+There is nothing to commit or push. End with a short report: camps added, updated
+and archived, the published count, and any source that failed or needs a look.

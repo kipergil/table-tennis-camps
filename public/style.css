@@ -538,3 +538,15 @@ a.org-btn { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Next.js pages: archived camps, facts wrappers, 404 ---------- */
+.ended-banner {
+  margin: -6px 0 18px; padding: 12px 14px; border-radius: 10px;
+  background: color-mix(in srgb, var(--ball) 14%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--ball) 45%, var(--rule));
+  color: var(--ink);
+}
+.ended-banner strong { font-weight: 800; }
+.detail-facts .fact { display: contents; }
+.notfound { text-align: left; }
+.notfound h1 { margin: 0 0 8px; color: var(--ink); }
+.notfound-code { margin: 0; font-size: 3rem; font-weight: 800; color: var(--ball); line-height: 1; }

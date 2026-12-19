@@ -65,7 +65,11 @@
       if (e.country === state.country && e.city && slug(e.city) === params.get("city")) { state.city = e.city; return true; }
     });
   }
-  if (["list", "calendar", "map"].indexOf(params.get("view")) >= 0) state.view = params.get("view");
+  // the page decides the view (/, /calendar, /map); old ?view= links still work
+  var VIEW_PATH = { list: "/", calendar: "/calendar", map: "/map" };
+  var pageView = (document.getElementById("results") || {}).dataset ? document.getElementById("results").dataset.view : "";
+  if (VIEW_PATH[pageView]) state.view = pageView;
+  if (VIEW_PATH[params.get("view")]) state.view = params.get("view");
   state.q = params.get("q") || "";
   if (/^\d{4}-\d{2}$/.test(params.get("m") || "")) state.m = params.get("m");
 
@@ -80,11 +84,10 @@
     if (state.cat) p.set("cat", slug(state.cat));
     if (state.country) p.set("country", slug(state.country));
     if (state.city) p.set("city", slug(state.city));
-    if (state.view !== "list") p.set("view", state.view);
     if (state.q) p.set("q", state.q);
     if (state.view === "calendar" && state.m) p.set("m", state.m);
     var qs = p.toString();
-    history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    history.replaceState(null, "", VIEW_PATH[state.view] + (qs ? "?" + qs : "") + location.hash);
   }
 
   // ---------- helpers ----------

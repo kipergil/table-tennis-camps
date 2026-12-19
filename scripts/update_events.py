@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Rebuild data/events.json and data/events.js for Table Tennis Camps.
+"""Refresh the Table Tennis Camps feed in Directus (ttc_camps).
 
-Python standard library only, no API keys.
+Python standard library only. Every listing must come from a public page we can link to.
+Automatic sources each live in their own function and fail safely (log and skip). Hand-checked
+camps live in ttc_curated_camps; scraped false matches are hidden through ttc_exclusions.
 
-Every listing must come from a public page we can link to. Automatic sources
-each live in their own function and fail safely (log and skip). Hand-checked
-items live in data/curated.json; scraped false matches are hidden through
-data/excluded.json.
+The merged feed is synced to ttc_camps:
+  - camps still listed are "published" (with a stable slug for /camps/<slug>);
+  - camps that ended or dropped out of every source become "archived": never deleted, so their
+    pages and sitemap entries stay; excluded ids become "hidden";
+  - ttc_settings gets the feed's update time and count.
 
-Usage:  python3 scripts/update_events.py [--offline]
-  --offline   skip all network sources (rebuild from curated.json only,
-              geocoding from the cache). Never used by the weekly refresh.
+Usage:  python3 scripts/update_events.py [--dry-run]
+  --dry-run   fetch and merge everything, print what would change, write nothing.
+Needs DIRECTUS_TOKEN (the "TT Camps Service" token) outside the Claude cloud environment.
 """
 
 import datetime as dt
@@ -25,8 +28,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ttc_directus as directus  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "data")
 UA_BROWSER = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 UA_BOT = "table-tennis-camps-feed/1.0 (static site data refresh)"
@@ -978,7 +983,6 @@ AUTOMATIC = [
 # --------------------------------------------------------------------------
 
 UK_POSTCODE = re.compile(r"\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b", re.I)
-GEOCACHE = os.path.join(DATA, "geocache.json")
 NOMINATIM_CC = {"Norway": "no", "Malta": "mt", "United Kingdom": "gb", "United States": "us", "Canada": "ca",
                 "Australia": "au", "New Zealand": "nz", "Ireland": "ie",
                 "Singapore": "sg", "Germany": "de", "Netherlands": "nl",
@@ -987,16 +991,36 @@ NOMINATIM_CC = {"Norway": "no", "Malta": "mt", "United Kingdom": "gb", "United S
                 "Switzerland": "ch", "Hungary": "hu", "Italy": "it", "Portugal": "pt", "Japan": "jp"}
 
 
-def load_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+def load_geocache():
+    """ttc_geocache -> {"pc:..."/"q:...": [lat, lng], "rev:...": city}."""
+    cache = {}
+    for row in directus.get_items("ttc_geocache", fields="key,lat,lng,city"):
+        k = row["key"]
+        if k.startswith("rev:"):
+            if row.get("city"):
+                cache[k] = row["city"]
+        elif row.get("lat") is not None and row.get("lng") is not None:
+            cache[k] = [row["lat"], row["lng"]]
+    return cache
 
 
-def geocode(items, offline=False):
-    cache = load_json(GEOCACHE, {})
+def save_geocache(cache, before):
+    """Store the entries this run added (misses are never cached, so they're retried next run)."""
+    today = TODAY.isoformat()
+    rows = []
+    for k, v in cache.items():
+        if not v or k in before:
+            continue
+        if k.startswith("rev:"):
+            rows.append({"key": k, "city": v, "checked": today})
+        else:
+            rows.append({"key": k, "lat": v[0], "lng": v[1], "checked": today})
+    if rows:
+        directus.upsert("ttc_geocache", rows, pk="key")
+    return len(rows)
+
+
+def geocode(items, cache, offline=False):
     # 1. reuse coordinates from another listing at the same venue
     by_venue = {}
     for it in items:
@@ -1056,17 +1080,26 @@ def geocode(items, offline=False):
         cc = NOMINATIM_CC.get(it.get("country", ""))
         if not cc or not (it.get("address") or it.get("venue")):
             continue
-        for q in _queries(it):
+        queries = _queries(it)
+        # any query variant already verified wins, before asking Nominatim again
+        cached = next((cache[f"q:{cc}:{q}"] for q in queries if cache.get(f"q:{cc}:{q}")), None)
+        if cached:
+            it["lat"], it["lng"] = cached
+            continue
+        for q in queries:
             key = f"q:{cc}:{q}"
-            if key not in cache:
-                if offline:
-                    continue
-                hit = _nominatim(q, cc, it.get("venue", ""))
-                if hit:  # misses aren't cached, so they're retried next run
-                    cache[key] = hit
-            if cache.get(key):
-                it["lat"], it["lng"] = cache[key]
+            if offline:
                 break
+            hit = _nominatim(q, cc, it.get("venue", ""))
+            if hit:  # misses aren't cached, so they're retried next run
+                cache[key] = hit
+                it["lat"], it["lng"] = hit
+                break
+        # the same venue is often listed many times (Borussia); reuse a pin found this run
+        if it.get("lat") is not None and it.get("venue"):
+            for other in items:
+                if other.get("lat") is None and other.get("venue") == it["venue"] and other.get("country") == it.get("country"):
+                    other["lat"], other["lng"] = it["lat"], it["lng"]
 
     # 4. city for the place filter: from the verified pin when a source gave none
     for it in items:
@@ -1080,8 +1113,6 @@ def geocode(items, offline=False):
         if cache.get(key):
             it["city"] = cache[key]
 
-    with open(GEOCACHE, "w", encoding="utf-8") as f:
-        json.dump(cache, f, indent=1, sort_keys=True, ensure_ascii=False)
 
 
 def _reverse_city(lat, lng):
@@ -1217,54 +1248,110 @@ def normalise(it):
 # main
 # --------------------------------------------------------------------------
 
+ORIGINS = {"cookeanddeaton", "lodziak", "borussia", "ttamerica", "mdttc", "paddlepalace", "ttcampshungary",
+           "rfetm", "bordtennisdanmark", "nordic", "butterfly"}
+MAX_ARCHIVE_SHARE = 0.5  # refuse to drop more than half the live camps (other than ones that ended) in one run
+
+
+def load_curated():
+    """Hand-checked camps from ttc_curated_camps (status "published"), in the pipeline's shape."""
+    out = []
+    for row in directus.get_items("ttc_curated_camps", filter_={"status": {"_eq": "published"}}):
+        c = directus.from_directus_camp(row)
+        c["source"] = "curated"
+        out.append(c)
+    return out
+
+
+def load_excluded():
+    return {r["value"] for r in directus.get_items("ttc_exclusions", fields="value")}
+
+
+def sync_camps(merged, excluded, dry):
+    """Write the feed to ttc_camps. Camps not in it any more are archived (or hidden if excluded),
+    never deleted, so their pages and sitemap entries stay."""
+    today = TODAY.isoformat()
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    existing = {r["id"]: r for r in directus.get_items("ttc_camps", fields="id,status,slug,first_seen,end")}
+    rows, new = [], 0
+    for c in merged:
+        old = existing.get(c["id"])
+        row = directus.to_directus_camp(c)
+        row.update({
+            "status": "published",
+            "slug": (old or {}).get("slug") or directus.camp_slug(c["id"], c["title"], c["start"]),
+            "origin": c["source"] if c["source"] in ORIGINS else "curated",
+            "first_seen": (old or {}).get("first_seen") or today,
+            "last_seen": today,
+            "archived_at": None,
+        })
+        new += old is None
+        rows.append(row)
+    live = {c["id"] for c in merged}
+    gone = [r for r in existing.values() if r["status"] == "published" and r["id"] not in live]
+    ended = [r for r in gone if r.get("end") and str(r["end"])[:10] < today]
+    dropped = [r for r in gone if r not in ended]
+    published = sum(1 for r in existing.values() if r["status"] == "published")
+    if published and len(dropped) > MAX_ARCHIVE_SHARE * published:
+        log(f"ERROR: {len(dropped)} of {published} live camps dropped out of every source; that looks like "
+            "broken sources, so nothing was written. Check the [update] lines above.")
+        sys.exit(4)
+    archive = [{"id": r["id"], "status": "hidden" if r["id"] in excluded else "archived", "archived_at": now}
+               for r in gone]
+    hide = [{"id": i, "status": "hidden"} for i in excluded
+            if i in existing and existing[i]["status"] != "hidden" and i not in {a["id"] for a in archive}]
+    log(f"Directus: {new} new, {len(rows) - new} updated, {len(ended)} ended, {len(dropped)} dropped out, "
+        f"{len(hide)} hidden" + (" (dry run: nothing written)" if dry else ""))
+    if dry:
+        return
+    new_rows = [r for r in rows if r["id"] not in existing]
+    old_rows = [r for r in rows if r["id"] in existing]
+    directus.create_items("ttc_camps", new_rows)
+    directus.update_items("ttc_camps", old_rows + archive + hide)
+    directus.update_singleton("ttc_settings", {"feed_updated": now, "feed_count": len(merged)})
+
+
 def main():
-    offline = "--offline" in sys.argv
-    curated = load_json(os.path.join(DATA, "curated.json"), [])
-    excluded = set(load_json(os.path.join(DATA, "excluded.json"), []))
-    for c in curated:
-        c.setdefault("source", "curated")
+    dry = "--dry-run" in sys.argv
+    curated = load_curated()
+    excluded = load_excluded()
 
     scraped = []
-    if not offline:
-        primary_pages = 0
-        for name, fn, primary in AUTOMATIC:
-            try:
-                got, pages = fn()
-            except Exception as e:  # never let one source break the run
-                log(f"{name} crashed: {e!r}")
-                got, pages = [], 0
-            if primary:
-                primary_pages += pages
-            STATS[name] = len(got)
-            scraped.extend(got)
-        if primary_pages == 0:
-            log("every primary source loaded zero pages (blocked network?) "
-                "- refusing to write a near-empty feed")
-            sys.exit(2)
+    primary_pages = 0
+    for name, fn, primary in AUTOMATIC:
+        try:
+            got, pages = fn()
+        except Exception as e:  # never let one source break the run
+            log(f"{name} crashed: {e!r}")
+            got, pages = [], 0
+        if primary:
+            primary_pages += pages
+        STATS[name] = len(got)
+        scraped.extend(got)
+    if primary_pages == 0:
+        log("every primary source loaded zero pages (blocked network?) "
+            "- refusing to write a near-empty feed")
+        sys.exit(2)
+
+    # excluded entries may be camp ids or URLs
+    excluded_urls = {x.split("?")[0].rstrip("/") for x in excluded if x.startswith("http")}
+    scraped = [x for x in scraped if (x.get("url") or "").split("?")[0].rstrip("/") not in excluded_urls]
 
     items = [normalise(x) for x in curated] + [normalise(x) for x in scraped]
     items = [x for x in items if valid(x)]
     curated_n = [x for x in items if x["source"] == "curated"]
     scraped_n = [x for x in items if x["source"] != "curated"]
     merged = merge(curated_n, scraped_n, excluded)
-    geocode(merged, offline=offline)
-    merged.sort(key=lambda x: (x["start"], x.get("time") or "99", x["title"].lower()))
 
-    now = dt.datetime.now(dt.timezone.utc)
-    payload = {
-        "updated": now.isoformat(timespec="minutes"),
-        "count": len(merged),
-        "categories": CATEGORIES,
-        "events": merged,
-    }
-    with open(os.path.join(DATA, "events.json"), "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=1, ensure_ascii=False)
-    with open(os.path.join(DATA, "events.js"), "w", encoding="utf-8") as f:
-        f.write("window.EVENTS_DATA = ")
-        json.dump(payload, f, ensure_ascii=False)
-        f.write(";\n")
-    log(f"wrote {len(merged)} camps ({len(curated_n)} curated, "
-        f"{len(merged) - len([m for m in merged if m['source'] == 'curated'])} scraped)")
+    cache = load_geocache()
+    before = set(cache)
+    geocode(merged, cache)
+    merged.sort(key=lambda x: (x["start"], x.get("time") or "99", x["title"].lower()))
+    if not dry:
+        log(f"geocache: {save_geocache(cache, before)} new entries")
+
+    log(f"feed: {len(merged)} camps ({len(curated_n)} curated, {len(merged) - len(curated_n)} scraped)")
+    sync_camps(merged, excluded, dry)
 
 
 if __name__ == "__main__":
