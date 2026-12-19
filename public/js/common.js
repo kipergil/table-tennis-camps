@@ -1,4 +1,4 @@
-/* Shared helpers for the list page (app.js) and the camp details page (event.js). */
+/* Shared helpers for the list pages (app.js), the camp pages (camp.js) and About. */
 (function () {
   "use strict";
 
@@ -69,7 +69,7 @@
       "&details=" + encodeURIComponent(details) +
       (loc ? "&location=" + encodeURIComponent(loc) : "");
   }
-  function detailsURL(e) { return "event.html?id=" + encodeURIComponent(e.id); }
+  function detailsURL(e) { return "/camps/" + encodeURIComponent(e.slug); }
   function hostOf(url) {
     try { return new URL(url).hostname.replace(/^www\./, ""); } catch (err) { return ""; }
   }
@@ -215,7 +215,7 @@
     parseD: parseD, iso: iso, addDays: addDays, daysBetween: daysBetween, prepare: prepare,
     esc: esc, tagged: tagged, mapsURL: mapsURL, gcalURL: gcalURL, detailsURL: detailsURL,
     hostOf: hostOf, placeText: placeText, ICON: ICON, flag: flag,
-    supportBoxHTML: supportBoxHTML, hideSupport: hideSupport,
+    supportBoxHTML: supportBoxHTML, hideSupport: hideSupport, supportHidden: supportHidden,
     shareBoxHTML: shareBoxHTML, showNativeShare: showNativeShare, SITE_URL: SITE_URL
   };
 })();
