@@ -153,11 +153,22 @@ export function siteJsonLd() {
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
       name: SITE_NAME,
-      url: SITE_URL,
+      alternateName: ["TT Camps", "Table Tennis Camps worldwide"],
+      url: `${SITE_URL}/`,
+      publisher: { "@id": `${SITE_URL}/#organization` },
       potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/?q={search_term_string}`, "query-input": "required name=search_term_string" },
     },
-    { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: SITE_URL, sameAs: [KOFI_URL] },
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/icon-512.png`,
+      sameAs: [KOFI_URL],
+    },
   ];
 }
 

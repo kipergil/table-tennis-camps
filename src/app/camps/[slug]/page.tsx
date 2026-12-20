@@ -10,7 +10,7 @@ import {
   breadcrumbJsonLd, campDescription, campHref, campJsonLd, clip, days, gcalLink, hostOf, longDate, mapsLink, placeText,
   shortDate, whenText, withUtm,
 } from "@/lib/seo";
-import { OG_IMAGE, abs } from "@/lib/site";
+import { OG_BASE, OG_IMAGE, abs } from "@/lib/site";
 
 export const revalidate = 900; // seconds
 export const dynamicParams = true; // archived camps are rendered on first visit, then cached
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: campHref(c) },
-    openGraph: { type: "website", url: campHref(c), title: c.title, description, images: [OG_IMAGE] },
+    openGraph: { ...OG_BASE, url: campHref(c), title: c.title, description, images: [OG_IMAGE] },
     twitter: { card: "summary_large_image", title: c.title, description },
   };
 }

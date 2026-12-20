@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SiteFooter, SiteNav } from "@/components/chrome";
 import { LegacyScripts } from "@/components/legacy-scripts";
 import { getPage } from "@/lib/data";
-import { OG_IMAGE } from "@/lib/site";
+import { OG_BASE, OG_IMAGE } from "@/lib/site";
 
 export const revalidate = 900;
 
@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: page?.title ?? "About Table Tennis Camps",
     description: page?.description ?? "What Table Tennis Camps is, how the camp categories work, how to use the filters, and what to do if a camp is missing.",
     alternates: { canonical: "/about" },
-    openGraph: { url: "/about", title: page?.title ?? "About Table Tennis Camps", images: [OG_IMAGE] },
+    openGraph: { ...OG_BASE, url: "/about", title: page?.title ?? "About Table Tennis Camps", images: [OG_IMAGE] },
   };
 }
 

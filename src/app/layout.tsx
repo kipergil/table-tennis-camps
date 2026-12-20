@@ -8,7 +8,16 @@ export const metadata: Metadata = {
   description:
     "Upcoming table tennis camps around the world: holiday camps, adult and club camps, high-performance training, residential camps and skills clinics for every level. Free, refreshed every Friday.",
   applicationName: SITE_NAME,
-  icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }] },
+  appleWebApp: { title: SITE_NAME },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
   openGraph: { type: "website", siteName: SITE_NAME, locale: "en_GB", images: [OG_IMAGE] },
   twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
