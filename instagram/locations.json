@@ -1,0 +1,3 @@
+{
+  "_help": "Camp id, venue name or organiser (exactly as on the camp) -> the venue's Facebook Page ID, to tag posts with that location. Find it on the venue's Facebook page: About -> Page transparency -> Page ID. Camps not listed are posted without a location."
+}

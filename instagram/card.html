@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Instagram card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
+<style>
+  /* 1080x1350 Instagram card. Same palette as the site (public/style.css). */
+  :root {
+    --paper: #f7f5ef; --card: #ffffff; --ink: #141d33; --muted: #4c5670; --rule: #dcd8cc;
+    --table: #17408b; --table-deep: #0f2f6b; --net: #0b1530; --ball: #f07a2a;
+    --c: #1f56c2;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { background: var(--paper); color: var(--ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; position: relative; }
+
+  /* The table, seen from above: white edge lines, the centre line and the net. */
+  .table {
+    position: absolute; left: 0; right: 0; top: 0; height: 640px; padding: 70px 84px 0;
+    background: radial-gradient(120% 90% at 20% 0%, #1d4ea6 0%, var(--table) 45%, var(--table-deep) 100%);
+    color: #fff;
+  }
+  .table::before { content: ""; position: absolute; inset: 34px 34px 0; border: 8px solid #fff; border-bottom: 0; pointer-events: none; }
+  .net {
+    position: absolute; left: 0; right: 0; top: 640px; height: 30px; background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 2px, transparent 2px 14px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.22) 0 2px, transparent 2px 10px), var(--net);
+    border-top: 6px solid #fff;
+  }
+  .brand { position: relative; display: flex; align-items: center; gap: 16px; font-size: 32px; font-weight: 700; letter-spacing: .2px; }
+  .ball { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffb37d, var(--ball) 60%, #c8571a); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .chip {
+    position: relative; display: inline-block; margin-top: 54px; padding: 12px 26px; border-radius: 999px;
+    background: var(--c); color: #fff; font-size: 30px; font-weight: 700; box-shadow: 0 0 0 4px rgba(255,255,255,.9);
+  }
+  h1 { position: relative; margin-top: 30px; font-size: 92px; line-height: 1.02; font-weight: 800; letter-spacing: -1.5px; max-height: 262px; overflow: hidden; }
+  .where { position: absolute; left: 84px; right: 84px; bottom: 44px; display: flex; align-items: center; gap: 20px; font-size: 38px; font-weight: 600; }
+  .where img { width: 64px; height: 48px; border-radius: 6px; box-shadow: 0 0 0 3px #fff; object-fit: cover; flex: none; }
+  .where span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .lower { position: absolute; left: 84px; right: 84px; top: 724px; }
+  .when { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 24px; }
+  .date { font-size: 70px; font-weight: 800; letter-spacing: -1px; }
+  .len { font-size: 34px; font-weight: 600; color: var(--muted); }
+  .soon { display: inline-block; margin-top: 14px; padding: 8px 20px; border-radius: 10px; font-size: 28px; font-weight: 700;
+          background: color-mix(in srgb, var(--c) 14%, var(--card)); color: color-mix(in srgb, var(--c) 70%, var(--ink)); border-left: 8px solid var(--c); }
+  .sum { margin-top: 26px; font-size: 31px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 40px; margin-top: 40px; }
+  dl div { min-width: 0; border-top: 3px solid var(--rule); padding-top: 14px; }
+  dt { font-size: 24px; font-weight: 600; color: var(--muted); }
+  dd { margin-top: 4px; font-size: 36px; font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  dl div.wide { grid-column: 1 / -1; }
+
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 116px; padding: 0 84px; display: flex; align-items: center; justify-content: space-between;
+          background: var(--card); border-top: 3px solid var(--rule); font-size: 30px; font-weight: 600; color: var(--muted); }
+  .foot b { color: var(--ink); font-weight: 800; }
+  .foot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: var(--c); }
+</style>
+</head>
+<body>
+  <div class="table">
+    <div class="brand"><span class="ball"></span>Table Tennis Camps</div>
+    <div class="chip" id="cat"></div>
+    <h1 id="title"></h1>
+    <div class="where"><img id="flag" alt=""><span id="where"></span></div>
+  </div>
+  <div class="net"></div>
+  <div class="lower">
+    <div class="when"><span class="date" id="date"></span><span class="len" id="len"></span></div>
+    <div class="soon" id="soon"></div>
+    <p class="sum" id="sum"></p>
+    <dl id="facts"></dl>
+  </div>
+  <div class="foot"><span>Details and booking: <b>link in bio</b></span><b>tabletenniscamps.com</b></div>
+<script>
+  // window.CARD = { camp: {...prepared fields}, color, flag (data: URI or "") }; returns the design name.
+  window.render = async function () {
+    const { camp: c, color, flag } = window.CARD;
+    const $ = (id) => document.getElementById(id);
+    document.documentElement.style.setProperty("--c", color);
+    $("cat").textContent = c.category;
+    $("title").textContent = c.title;
+    $("where").textContent = c.where;
+    if (flag) $("flag").src = flag; else $("flag").remove();
+    $("date").textContent = c.dates;
+    $("len").textContent = c.length;
+    if (c.soon) $("soon").textContent = c.soon; else $("soon").remove();
+    if (c.summary) $("sum").textContent = c.summary; else $("sum").remove();
+    const facts = c.facts.slice(0, 6);
+    $("facts").innerHTML = facts.map((f, i) =>
+      `<div class="${facts.length % 2 && i === facts.length - 1 ? "wide" : ""}"><dt></dt><dd></dd></div>`).join("");
+    [...$("facts").children].forEach((d, i) => { d.querySelector("dt").textContent = facts[i][0]; d.querySelector("dd").textContent = facts[i][1]; });
+    await document.fonts.ready;
+    // Shrink the title until it fits three lines
+    const h = $("title");
+    for (let size = 92; size > 48 && h.scrollHeight > 262; size -= 4) h.style.fontSize = size + "px";
+    // Everything below the net must clear the footer: drop facts from the end, then shorten the summary
+    const footTop = document.querySelector(".foot").getBoundingClientRect().top - 24;
+    const bottom = () => document.querySelector(".lower").getBoundingClientRect().bottom;
+    const dl = $("facts");
+    while (bottom() > footTop && dl.children.length) {
+      dl.lastElementChild.remove();
+      const last = dl.lastElementChild;
+      if (last) last.className = dl.children.length % 2 ? "wide" : "";
+      [...dl.children].forEach((d, i) => { if (i < dl.children.length - 1) d.className = ""; });
+    }
+    const sum = $("sum");
+    if (sum && bottom() > footTop) sum.style.webkitLineClamp = "2";
+    return "table";
+  };
+</script>
+</body>
+</html>
