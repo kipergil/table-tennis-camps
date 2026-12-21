@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "directus:apply-schema": "tsx scripts/directus/apply-schema.ts"
+    "directus:apply-schema": "tsx scripts/directus/apply-schema.ts",
+    "instagram": "NODE_OPTIONS=--conditions=react-server tsx scripts/instagram/post.ts",
+    "instagram:preview": "NODE_OPTIONS=--conditions=react-server tsx scripts/instagram/preview.ts"
   },
   "dependencies": {
     "@directus/sdk": "^23.0.0",

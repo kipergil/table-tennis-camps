@@ -1,0 +1,14 @@
+{
+  "postsPerRun": 1,
+  "maxPostsPer24h": 1,
+  "minHoursBetweenPosts": 20,
+  "lookaheadDays": 75,
+  "minDaysAhead": 3,
+  "urgentDays": 21,
+  "seriesGapDays": 35,
+  "organiserGapDays": 3,
+  "skipCategories": [],
+  "skipOrganisers": [],
+  "skipIds": [],
+  "priorityIds": []
+}

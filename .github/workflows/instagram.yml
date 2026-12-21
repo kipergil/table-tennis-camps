@@ -1,0 +1,143 @@
+# Posts upcoming camps to Instagram as fixed-layout cards (see instagram/README.md).
+# Until the IG_ACCESS_TOKEN and IG_USER_ID secrets exist it only renders the cards (dry run);
+# download them from the run's "instagram-cards" artifact.
+name: Instagram posts
+
+on:
+  schedule:
+    - cron: "41 11 * * *" # 11:41 UTC, once a day
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "How many camps to post (blank = postsPerRun). Still capped by maxPostsPer24h and minHoursBetweenPosts in instagram/config.json"
+        default: ""
+      check_only:
+        description: "Only check Instagram access; render and post nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+
+env:
+  IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+  IG_USER_ID: ${{ secrets.IG_USER_ID }}
+  DIRECTUS_URL: ${{ vars.DIRECTUS_URL || 'https://directus-kips-u25134.vm.elestio.app' }}
+  DIRECTUS_TOKEN: ${{ secrets.DIRECTUS_TOKEN }}
+  OUT: /tmp/ig-out
+  RESULTS: /tmp/ig-results.json
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Without the Directus token there is nothing to read; skip quietly instead of failing every day.
+      - name: Check the Directus token
+        id: dt
+        run: |
+          if [ -z "$DIRECTUS_TOKEN" ]; then
+            echo "::warning::Add the DIRECTUS_TOKEN secret (the TT Camps Service token) to start. See instagram/README.md."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Read-only check first: if Meta blocks the app, stop here without failing or posting.
+      - name: Check Instagram access
+        id: access
+        if: steps.dt.outputs.ok == 'true' && env.IG_ACCESS_TOKEN != '' && env.IG_USER_ID != ''
+        run: pnpm -s instagram check --github-output "$GITHUB_OUTPUT"
+
+      - name: Install Playwright
+        if: steps.dt.outputs.ok == 'true' && steps.access.outputs.ok != 'false' && !inputs.check_only
+        run: |
+          npm i -g playwright@1.49.1
+          playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
+      - name: Render cards
+        if: steps.dt.outputs.ok == 'true' && steps.access.outputs.ok != 'false' && !inputs.check_only
+        run: pnpm -s instagram prepare --out "$OUT" ${{ inputs.count && format('--count {0}', inputs.count) || '' }}
+
+      - name: Keep the cards as a download
+        if: steps.dt.outputs.ok == 'true' && steps.access.outputs.ok != 'false' && !inputs.check_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-cards
+          path: ${{ env.OUT }}
+          retention-days: 14
+
+      - name: Dry run notice
+        if: steps.dt.outputs.ok == 'true' && (env.IG_ACCESS_TOKEN == '' || env.IG_USER_ID == '')
+        run: echo "::notice::Dry run, Instagram secrets not set. Cards are in the instagram-cards artifact."
+
+      # Instagram needs the image at a public URL. Each run force-pushes a one-commit
+      # 'instagram-media' branch holding only this run's cards, so main never stores them,
+      # and links to the files by commit id.
+      - name: Upload cards for Instagram to fetch
+        id: media
+        if: env.IG_ACCESS_TOKEN != '' && env.IG_USER_ID != '' && steps.access.outputs.ok == 'true' && !inputs.check_only
+        run: |
+          if [ "$(jq length "$OUT/queue.json")" = "0" ]; then echo "Nothing to post."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          export GIT_INDEX_FILE=/tmp/media-index
+          for f in "$OUT"/*.jpg; do
+            git update-index --add --cacheinfo "100644,$(git hash-object -w "$f"),$(basename "$f")"
+          done
+          commit=$(git commit-tree "$(git write-tree)" -m "Instagram media $(date -u +%FT%H:%M)")
+          unset GIT_INDEX_FILE
+          git push -f origin "$commit:refs/heads/instagram-media"
+          echo "base=https://raw.githubusercontent.com/${{ github.repository }}/$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to Instagram
+        if: steps.media.outputs.base != ''
+        run: pnpm -s instagram publish --queue "$OUT/queue.json" --base-url "${{ steps.media.outputs.base }}" --results "$RESULTS"
+
+      - name: Record what was posted
+        if: always() && steps.media.outputs.base != ''
+        run: |
+          if [ ! -s "$RESULTS" ] || [ "$(jq length "$RESULTS")" = "0" ]; then echo "Nothing published."; exit 0; fi
+          pnpm -s instagram record --results "$RESULTS"
+
+      # Long-lived tokens last 60 days; refreshing extends them. Runs on Mondays.
+      # If the refreshed token is a new string, it's saved back to the secret when GH_SECRETS_PAT
+      # (a fine-grained token with "Secrets: read and write" on this repo) is set.
+      - name: Refresh Instagram token (weekly)
+        if: always() && env.IG_ACCESS_TOKEN != '' && steps.access.outputs.ok == 'true' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
+        run: |
+          [ "$(date -u +%u)" = "1" ] || exit 0
+          pnpm -s instagram refresh-token --write /tmp/new-token \
+            || { echo "::warning::Instagram token refresh failed; check IG_ACCESS_TOKEN."; exit 0; }
+          if [ -s /tmp/new-token ]; then
+            echo "::add-mask::$(cat /tmp/new-token)"
+            if [ -n "$GH_TOKEN" ]; then
+              gh secret set IG_ACCESS_TOKEN --repo "${{ github.repository }}" < /tmp/new-token && echo "Token secret updated."
+            else
+              echo "::warning::Instagram issued a new token but GH_SECRETS_PAT isn't set; update IG_ACCESS_TOKEN by hand before it expires."
+            fi
+            rm -f /tmp/new-token
+          fi
