@@ -598,7 +598,7 @@ a.org-btn { text-decoration: none; }
 .index-name { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.06rem; }
 .index-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .index-note { color: var(--muted); font-size: .9rem; }
-.foot-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 28px; margin: 0 0 22px; }
+.foot-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 28px; margin: 0 0 22px; }
 .foot-links h2 { margin: 0 0 8px; font-size: .98rem; color: var(--ink); }
 .foot-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .foot-links a { color: var(--link); text-decoration: none; }
@@ -911,3 +911,50 @@ html.sheet-open { overflow: hidden; }
   #results { scroll-margin-top: 72px; }
 }
 :root[data-theme="dark"] .fab-filters { background: var(--primary); color: var(--on-primary); }
+
+@media (max-width: 900px) and (min-width: 721px) { .foot-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- guides ---------- */
+.guide-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; max-width: 48rem; }
+.guide-list li { padding: 16px 18px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--rule); border-left: 5px solid var(--table); }
+.guide-list a { font-size: 1.15rem; font-weight: 800; }
+.guide-list p { margin: 4px 0 0; color: var(--ink); }
+.guide-date { display: block; margin-top: 6px; font-size: .88rem; color: var(--muted); }
+.guide { max-width: 50rem; }
+.guide-head h1 { margin: 0; font-size: clamp(1.7rem, 4.6vw, 2.5rem); line-height: 1.15; letter-spacing: -0.015em; }
+.guide-head .guide-date { margin: 8px 0 0; }
+.guide .prose { margin-top: 18px; font-size: 1.04rem; line-height: 1.65; }
+.guide .prose h2 { margin: 28px 0 8px; font-size: 1.3rem; }
+.guide .prose h3 { margin: 20px 0 6px; font-size: 1.1rem; }
+.guide .prose li { margin: 4px 0; }
+.guide-camps { margin-top: 30px; }
+.guide-camps h2 { margin: 0 0 6px; font-size: 1.3rem; }
+.guide .share-box, .guide .support-box { margin-top: 26px; }
+
+/* ---------- list your camp ---------- */
+.submit-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: start; }
+.submit-points { margin: 16px 0 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 34rem; }
+.submit-card { padding: 20px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--rule); }
+.submit-card h2 { margin: 0 0 12px; font-size: 1.3rem; }
+.submit-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.submit-form label { display: flex; flex-direction: column; gap: 5px; font-weight: 700; font-size: .93rem; min-width: 0; }
+.submit-form label b { color: var(--ball); }
+.submit-form small { font-weight: 500; color: var(--muted); }
+.submit-form input:not([type=checkbox]), .submit-form textarea {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--rule);
+  background: var(--paper); color: var(--ink); font: inherit; font-weight: 500;
+}
+.submit-form textarea { resize: vertical; }
+.submit-form input:focus-visible, .submit-form textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
+.submit-form .f-full { grid-column: 1 / -1; }
+.submit-form .f-check { flex-direction: row; align-items: center; gap: 10px; grid-column: 1 / -1; font-weight: 600; }
+.submit-form .f-check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.submit-note { margin: 0; color: var(--muted); font-size: .88rem; }
+.submit-go { justify-content: center; height: 48px; font-size: 1.05rem; }
+.submit-error { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 10px; font-weight: 700;
+  background: color-mix(in srgb, #d6336c 12%, var(--card)); border: 1.5px solid color-mix(in srgb, #d6336c 50%, var(--rule)); }
+.submit-done p { margin: 0 0 12px; }
+.submit-done .btn { margin-right: 8px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 900px) { .submit-layout { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .submit-form { grid-template-columns: 1fr; } .submit-card { padding: 16px; } }

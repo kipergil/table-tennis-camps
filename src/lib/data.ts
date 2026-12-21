@@ -39,9 +39,23 @@ export interface Camp {
 export interface Page {
   slug: string;
   title: string;
+  kind?: "page" | "guide" | null;
+  published_on?: string | null;
   description: string | null;
   body: string;
+  related?: GuideFilter | null;
   date_updated: string | null;
+}
+
+/** Which upcoming camps a guide lists under the article (all parts optional, all must match). */
+export interface GuideFilter {
+  countries?: string[];
+  categories?: string[];
+  from?: string;
+  to?: string;
+  who?: string | string[];
+  residential?: boolean;
+  limit?: number;
 }
 
 export interface Settings {
@@ -156,6 +170,27 @@ export const getPage = cache(async (slug: string): Promise<Page | null> => {
     readItems("ttc_pages", { filter: { slug: { _eq: slug }, status: { _eq: "published" } }, limit: 1 }),
   );
   return (rows[0] as Page) ?? null;
+});
+
+/** Any guide, draft or published, for the owner's preview link (never cached). */
+export async function getGuideForPreview(slug: string): Promise<Page | null> {
+  const rows = await directus.request(
+    readItems("ttc_pages", { filter: { slug: { _eq: slug }, kind: { _eq: "guide" } }, limit: 1 }),
+  );
+  return (rows[0] as Page) ?? null;
+}
+
+/** Published guide articles, newest first. */
+export const getGuides = cache(async (): Promise<Page[]> => {
+  const rows = await directus.request(
+    readItems("ttc_pages", {
+      filter: { kind: { _eq: "guide" }, status: { _eq: "published" } },
+      fields: ["slug", "title", "description", "published_on", "date_updated", "related"],
+      sort: ["-published_on", "title"],
+      limit: -1,
+    }),
+  );
+  return rows as Page[];
 });
 
 export const getSettings = cache(async (): Promise<Settings> => {

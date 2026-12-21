@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { readItems } from "@directus/sdk";
 import { directus } from "@/lib/directus";
-import { type Camp, getUpcomingCamps } from "@/lib/data";
+import { type Camp, type GuideFilter, getUpcomingCamps } from "@/lib/data";
 import { days, longDate, parseDay, slug } from "@/lib/seo";
 
 /** A landing page is indexed (and listed in the sitemap) only with at least this many upcoming camps. */
@@ -133,4 +133,39 @@ export function introText(camps: Camp[], opts: { where?: string; skipTypes?: boo
   if (stay) parts.push(stay === camps.length ? "All of them offer an overnight stay." : `${plural(stay, "camp")} offer${stay === 1 ? "s" : ""} an overnight stay.`);
   parts.push(`The next one starts on ${longDate(next.start)}.`);
   return parts.join(" ");
+}
+
+
+// ---------- guides: the camps listed under an article ----------
+/** Kids (up to 12), juniors (13 to 17), adults: read from the organiser's own wording, same rules as common.js. */
+export function whoOf(ages: string): Set<string> {
+  const a = ages.toLowerCase(), s = new Set<string>();
+  if (!a) return s;
+  if (/all ages/.test(a)) return new Set(["kids", "juniors", "adults"]);
+  if (/kid|child/.test(a)) s.add("kids");
+  if (/junior|youth/.test(a)) s.add("juniors");
+  if (/adult/.test(a)) s.add("adults");
+  let m: RegExpMatchArray | null, lo: number | null = null, hi = 0;
+  if ((m = a.match(/(\d+)\s*(?:to|-|–)\s*(\d+)/))) { lo = +m[1]!; hi = +m[2]!; }
+  else if ((m = a.match(/(\d+)\s*(?:\+|and up|and over|or older)/))) { lo = +m[1]!; hi = 99; }
+  else if ((m = a.match(/under\s*(\d+)/))) { lo = 0; hi = +m[1]! - 1; }
+  else if ((m = a.match(/up to\s*(\d+)/))) { lo = 0; hi = +m[1]!; }
+  if (lo != null) {
+    if (lo <= 12) s.add("kids");
+    if (lo <= 17 && hi >= 13) s.add("juniors");
+    if (hi > 18) s.add("adults");
+  }
+  return s;
+}
+
+export function guideCamps(camps: Camp[], f: GuideFilter | null | undefined): Camp[] {
+  if (!f) return [];
+  const who = f.who ? (Array.isArray(f.who) ? f.who : [f.who]) : [];
+  return camps.filter((c) =>
+    (!f.countries?.length || f.countries.includes(c.country)) &&
+    (!f.categories?.length || f.categories.includes(c.category)) &&
+    (!f.from || c.end >= f.from) && (!f.to || c.start <= f.to) &&
+    (!who.length || who.some((w) => whoOf(c.ages).has(w))) &&
+    (f.residential == null || c.residential === f.residential),
+  );
 }
