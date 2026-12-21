@@ -2,6 +2,8 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://table-tenn
 export const SITE_NAME = "Table Tennis Camps";
 export const SITE_TAGLINE = "Every upcoming table tennis camp, in one place. Refreshed every Friday.";
 export const KOFI_URL = "https://ko-fi.com/kipergil";
+/** Shared Open Graph fields. A page's own openGraph replaces the layout's, so every page spreads this in. */
+export const OG_BASE = { type: "website" as const, siteName: "Table Tennis Camps", locale: "en_GB" };
 export const OG_IMAGE = { url: "/og-image.png", width: 1200, height: 630, alt: "Table Tennis Camps: every upcoming table tennis camp, in one place" };
 export const UTM = { utm_source: "tabletenniscamps", utm_medium: "referral" };
 
