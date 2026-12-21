@@ -1,13 +1,13 @@
-import { CalIcon, ArrowIcon, OrgIcon } from "@/components/chrome";
+import { ArrowIcon, OrgIcon } from "@/components/chrome";
 import { type Camp, CATEGORIES } from "@/lib/data";
 import { COUNTRY_CODES } from "@/lib/flags";
 import { organiserHref } from "@/lib/landing";
-import { campHref, days, gcalLink, parseDay, placeText, spanText } from "@/lib/seo";
+import { campHref, days, parseDay, placeText, priceLabel } from "@/lib/seo";
 
 const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "UTC" });
-const fmtWeekday = fmt({ weekday: "long" });
-const fmtMonth = fmt({ month: "long" });
-const fmtLong = fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const fmtWd = fmt({ weekday: "short" });
+const fmtMon = fmt({ month: "short" });
+const fmtMonthYear = fmt({ month: "long", year: "numeric" });
 
 export const catClass = (c: Pick<Camp, "category">) => `cat-${Math.max(0, CATEGORIES.indexOf(c.category))}`;
 
@@ -27,28 +27,50 @@ export function OrgLink({ organiser }: { organiser: string }) {
   );
 }
 
-function Row({ c, tile }: { c: Camp; tile?: boolean }) {
-  const place = placeText(c);
+export const HeartIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 20s-7.5-4.6-9.3-9.2C1.4 7.4 3.6 4 7 4c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 15.4 12 20 12 20z" />
+  </svg>
+);
+
+/** "Fri 8 Jan to Sun 10 Jan, 3 days" (the year only when it isn't this year). Same wording as common.js. */
+export function cardWhen(c: Pick<Camp, "start" | "end">): string {
+  const s = parseDay(c.start), e = parseDay(c.end || c.start), y = new Date().getUTCFullYear(), n = days(c);
+  const f = (d: Date, yr: boolean) => `${fmtWd.format(d)} ${d.getUTCDate()} ${fmtMon.format(d)}${yr ? ` ${d.getUTCFullYear()}` : ""}`;
+  if (n === 1) return f(s, s.getUTCFullYear() !== y);
+  const yr = e.getUTCFullYear() !== y || s.getUTCFullYear() !== e.getUTCFullYear();
+  return `${f(s, yr && s.getUTCFullYear() !== e.getUTCFullYear())} to ${f(e, yr)}, ${n} days`;
+}
+
+/** One camp: date block, organiser, title, key facts, type, Save and Details. app.js draws the same markup. */
+export function CampCard({ c }: { c: Camp }) {
+  const s = parseDay(c.start);
+  const place = [c.city, c.country].filter(Boolean).join(", ") || placeText(c);
+  const from = priceLabel(c);
   return (
-    <article className={`row ${tile ? "tile " : ""}${catClass(c)}`}>
-      <OrgLink organiser={c.organiser} />
-      <div className="row-when">
-        {c.time ? <span className="row-time">{c.time}</span> : <span className="visually-hidden">Time not given</span>}
-        <span className="tag">{c.category}</span>
+    <article className={`card ${catClass(c)}`}>
+      <div className="card-date" aria-hidden="true">
+        <span className="cd-wd">{fmtWd.format(s)}</span><span className="cd-day">{s.getUTCDate()}</span><span className="cd-mon">{fmtMon.format(s)}</span>
       </div>
-      <div className="row-body">
-        <h3 className="row-title"><a href={campHref(c)}>{c.title}</a></h3>
-        {place ? <p className="row-venue"><Flag country={c.country} /><span>{place}</span></p> : null}
-        <p className="row-span">{c.online ? "Online, " : ""}{spanText(c)}</p>
-        {c.ages || c.level || c.price ? (
-          <ul className="facts">
-            {c.ages ? <li><b>Ages</b> {c.ages}</li> : null}
-            {c.level ? <li><b>Level</b> {c.level}</li> : null}
-            {c.price ? <li><b>Price</b> {c.price}</li> : null}
-          </ul>
-        ) : null}
-        <div className="actions">
-          <a className="btn" href={gcalLink(c)} target="_blank" rel="noopener"><CalIcon /><span className="long">Add to calendar</span><span className="short">Calendar</span></a>
+      <div className="card-body">
+        <OrgLink organiser={c.organiser} />
+        <h3 className="card-title"><a href={campHref(c)}>{c.title}</a></h3>
+        <p className="card-when">{cardWhen(c)}{c.time ? `, from ${c.time}` : ""}</p>
+        <ul className="card-facts">
+          {place ? <li className="f-place"><Flag country={c.country} /><span>{place}</span></li> : null}
+          {c.online ? <li>Online</li> : null}
+          {c.ages ? <li>{c.ages}</li> : null}
+          {c.level ? <li>{c.level}</li> : null}
+          {from ? <li className="f-price">{from}</li> : null}
+          {c.residential ? <li>Overnight stay</li> : null}
+        </ul>
+      </div>
+      <div className="card-side">
+        <span className="tag">{c.category}</span>
+        <div className="card-actions">
+          <button type="button" className="save-btn" data-save={c.id} aria-pressed="false" aria-label={`Save ${c.title}`}>
+            <HeartIcon /><span className="save-text" aria-hidden="true">Save</span>
+          </button>
           <a className="btn primary" href={campHref(c)} aria-label={`Details: ${c.title}`}>Details<ArrowIcon /></a>
         </div>
       </div>
@@ -57,40 +79,69 @@ function Row({ c, tile }: { c: Camp; tile?: boolean }) {
 }
 
 /**
- * Every upcoming camp as plain HTML, grouped by start day, exactly where the interactive list renders.
- * Search engines and visitors without JavaScript get every camp and a link to its page; app.js replaces
- * it with the filterable list once it loads.
+ * Every camp as plain HTML, grouped by the month it starts in, with camps that have already started at the end.
+ * Search engines and visitors without JavaScript get every camp and a link to its page; on the home page
+ * app.js replaces it with the filterable list once it loads.
  */
 export function CampList({ camps, today }: { camps: Camp[]; today: string }) {
   if (!camps.length) {
     return <div className="empty"><p>No upcoming camps right now. New camps are added every Friday.</p></div>;
   }
-  const running = camps.filter((c) => days(c) >= 2 && c.start <= today);
+  const running = camps.filter((c) => days(c) >= 2 && c.start < today);
   const rest = camps.filter((c) => !running.includes(c));
   const groups = new Map<string, Camp[]>();
-  for (const c of rest) groups.set(c.start, [...(groups.get(c.start) ?? []), c]);
+  for (const c of rest) groups.set(c.start.slice(0, 7), [...(groups.get(c.start.slice(0, 7)) ?? []), c]);
   return (
     <>
-      {[...groups].map(([d, list]) => {
-        const day = parseDay(d);
+      {[...groups].map(([m, list]) => {
+        const label = fmtMonthYear.format(parseDay(`${m}-01`));
         return (
-          <section className="day" aria-label={fmtLong.format(day)} key={d}>
-            <div className="day-date">
-              <span className="day-num">{day.getUTCDate()}</span>
-              <span className="day-wd">{fmtWeekday.format(day)}</span>
-              <span className="day-mon">{fmtMonth.format(day)}{day.getUTCFullYear() !== new Date().getUTCFullYear() ? ` ${day.getUTCFullYear()}` : ""}</span>
-            </div>
-            <div className="day-items">{list.map((c) => <Row c={c} key={c.id} />)}</div>
+          <section className="month" aria-label={label} key={m}>
+            <h3 className="month-head">{label}<span className="month-count">{list.length}</span></h3>
+            <div className="cards">{list.map((c) => <CampCard c={c} key={c.id} />)}</div>
           </section>
         );
       })}
       {running.length ? (
-        <section className="long-strip" aria-labelledby="long-h">
-          <h3 id="long-h">Already running</h3>
-          <p>Longer camps that have started and still take bookings for the remaining days or the next intake.</p>
-          <div className="tiles">{running.map((c) => <Row c={c} tile key={c.id} />)}</div>
+        <section className="month long-strip" aria-labelledby="long-h">
+          <h3 className="month-head" id="long-h">Already running<span className="month-count">{running.length}</span></h3>
+          <p className="month-note">Longer camps that have started and still take bookings for the remaining days or the next intake.</p>
+          <div className="cards">{running.map((c) => <CampCard c={c} key={c.id} />)}</div>
         </section>
       ) : null}
     </>
+  );
+}
+
+/** Home page rail: the next few camps to start, one date per course. */
+export function StartingSoon({ camps, today }: { camps: Camp[]; today: string }) {
+  const seen = new Set<string>();
+  const next = camps
+    .filter((c) => c.start >= today)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .filter((c) => {
+      const k = `${c.organiser}|${c.title}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, 4);
+  if (!next.length) return null;
+  return (
+    <section className="soon" aria-labelledby="soon-h">
+      <h2 id="soon-h">Starting soon</h2>
+      <ul className="soon-rail">
+        {next.map((c) => {
+          const from = priceLabel(c);
+          return (
+            <li className={`soon-tile ${catClass(c)}`} key={c.id}>
+              <span className="soon-when">{cardWhen(c).replace(/, \d+ days$/, "")}</span>
+              <a href={campHref(c)}>{c.title}</a>
+              <span className="soon-meta"><Flag country={c.country} />{[c.city || c.country, c.ages || from].filter(Boolean).join(" · ")}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

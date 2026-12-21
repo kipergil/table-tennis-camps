@@ -8,7 +8,7 @@ import { LegacyScripts } from "@/components/legacy-scripts";
 import { type Camp, getCampBySlug, getUpcomingCamps, isUpcoming, today } from "@/lib/data";
 import { countryHref, organiserHref, rangeLong, season, seriesOf, typeHref, typeOf } from "@/lib/landing";
 import {
-  campDescription, campHref, campJsonLd, campTitle, days, gcalLink, hostOf, longDate, mapsLink, parsePrice, placeText,
+  campDescription, campHref, campJsonLd, campTitle, days, gcalLink, hostOf, longDate, mapsLink, money, parsePrice, placeText,
   rangeShort, whenText, withUtm,
 } from "@/lib/seo";
 import { OG_BASE, OG_IMAGE, abs } from "@/lib/site";
@@ -38,14 +38,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function venueText(c: Camp) {
   if (c.address && c.venue && c.address.toLowerCase().startsWith(c.venue.toLowerCase())) return c.address;
   return [c.venue, c.address].filter(Boolean).join(", ") || placeText(c);
-}
-
-function money(p: { price: number; currency: string }) {
-  try {
-    return new Intl.NumberFormat("en-GB", { style: "currency", currency: p.currency, maximumFractionDigits: p.price % 1 ? 2 : 0 }).format(p.price);
-  } catch {
-    return `${p.price} ${p.currency}`;
-  }
 }
 
 /** Up to three other upcoming camps: same country and type first, then close in date. One date per course. */

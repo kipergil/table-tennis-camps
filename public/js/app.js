@@ -14,11 +14,12 @@
   };
   var WEEKDAYS = C.WEEKDAYS, MONTHS = C.MONTHS, TODAY = C.TODAY;
   var parseD = C.parseD, iso = C.iso, addDays = C.addDays, daysBetween = C.daysBetween;
-  var esc = C.esc, gcalURL = C.gcalURL, flag = C.flag, ICON = C.ICON;
+  var esc = C.esc, gcalURL = C.gcalURL, flag = C.flag, ICON = C.ICON, slug = C.slug;
   function startOfWeek(d) { var x = new Date(d); var wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
 
   // ended items never show, even if the data is a day old
   var EVENTS = C.prepare(DATA.events || []).filter(function (e) { return e._e >= TODAY; });
+  EVENTS.forEach(function (e) { e._who = C.whoOf(e); e._lvl = C.levelOf(e); });
 
   var DATE_FILTERS = [
     { key: "all", label: "All upcoming" },
@@ -28,6 +29,11 @@
     { key: "nextmonth", label: "Next month" },
     { key: "later", label: "Later" }
   ];
+  var WHO = [["kids", "Kids (up to 12)"], ["juniors", "Juniors (13 to 17)"], ["adults", "Adults"]];
+  var LEVELS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["advanced", "Advanced and competitive"]];
+  var WHO_PHRASE = { kids: "for kids", juniors: "for juniors", adults: "for adults" };
+  var LEVEL_PHRASE = { beginner: "for beginners", intermediate: "for intermediate players", advanced: "for advanced players" };
+
   function range(key) {
     var sow = startOfWeek(TODAY);
     var eom = new Date(TODAY.getFullYear(), TODAY.getMonth() + 1, 0);
@@ -49,7 +55,7 @@
   function inDay(e, d) { return e._s <= d && e._e >= d; }
 
   // ---------- state + URL ----------
-  var state = { when: "all", cat: "", country: "", city: "", view: "list", q: "", m: "" };
+  var state = { when: "all", cat: "", country: "", city: "", who: "", level: "", stay: "", saved: "", sort: "soon", view: "list", q: "", m: "" };
   var params = new URLSearchParams(location.search);
   if (DATE_FILTERS.some(function (f) { return f.key === params.get("when"); })) state.when = params.get("when");
   var catParam = params.get("cat");
@@ -65,18 +71,18 @@
       if (e.country === state.country && e.city && slug(e.city) === params.get("city")) { state.city = e.city; return true; }
     });
   }
+  if (WHO.some(function (w) { return w[0] === params.get("who"); })) state.who = params.get("who");
+  if (LEVELS.some(function (w) { return w[0] === params.get("level"); })) state.level = params.get("level");
+  if (params.get("stay") === "1") state.stay = "1";
+  if (params.get("saved") === "1") state.saved = "1";
+  if (/^(short|long)$/.test(params.get("sort") || "")) state.sort = params.get("sort");
   // the page decides the view (/, /calendar, /map); old ?view= links still work
   var VIEW_PATH = { list: "/", calendar: "/calendar", map: "/map" };
-  var pageView = (document.getElementById("results") || {}).dataset ? document.getElementById("results").dataset.view : "";
+  var pageView = document.getElementById("results").dataset.view;
   if (VIEW_PATH[pageView]) state.view = pageView;
   if (VIEW_PATH[params.get("view")]) state.view = params.get("view");
   state.q = params.get("q") || "";
   if (/^\d{4}-\d{2}$/.test(params.get("m") || "")) state.m = params.get("m");
-
-  var filterStyle = "pills";
-  try { filterStyle = localStorage.getItem("ttc-filter-style") === "menus" ? "menus" : "pills"; } catch (err) {}
-
-  function slug(s) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
 
   function writeURL() {
     var p = new URLSearchParams();
@@ -84,23 +90,18 @@
     if (state.cat) p.set("cat", slug(state.cat));
     if (state.country) p.set("country", slug(state.country));
     if (state.city) p.set("city", slug(state.city));
+    if (state.who) p.set("who", state.who);
+    if (state.level) p.set("level", state.level);
+    if (state.stay) p.set("stay", "1");
+    if (state.saved) p.set("saved", "1");
     if (state.q) p.set("q", state.q);
+    if (state.view === "list" && state.sort !== "soon") p.set("sort", state.sort);
     if (state.view === "calendar" && state.m) p.set("m", state.m);
     var qs = p.toString();
     history.replaceState(null, "", VIEW_PATH[state.view] + (qs ? "?" + qs : "") + location.hash);
   }
 
   // ---------- helpers ----------
-  function fmtShort(d, withYear) {
-    return WEEKDAYS[d.getDay()].slice(0, 3) + " " + d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3) +
-      (withYear ? " " + d.getFullYear() : "");
-  }
-  function spanText(e) {
-    if (e._days === 1) return fmtShort(e._s, e._s.getFullYear() !== TODAY.getFullYear());
-    var y = e._e.getFullYear() !== TODAY.getFullYear() || e._s.getFullYear() !== e._e.getFullYear();
-    return fmtShort(e._s, y && e._s.getFullYear() !== e._e.getFullYear()) + " to " + fmtShort(e._e, y) +
-      ", " + e._days + " days";
-  }
   function rangeText(a, b) {
     // "Friday 20 to Sunday 22 November", "Monday 30 November to Sunday 6 December"
     var sameYear = a.getFullYear() === b.getFullYear();
@@ -111,34 +112,28 @@
     if (!sameYear) left += " " + a.getFullYear();
     return left + " to " + WEEKDAYS[b.getDay()] + " " + b.getDate() + " " + MONTHS[b.getMonth()] + (showYear ? " " + b.getFullYear() : "");
   }
-  function relTag(d) {
-    var diff = daysBetween(TODAY, d);
-    if (diff === 0) return "Today";
-    if (diff === 1) return "Tomorrow";
-    var sow = startOfWeek(TODAY);
-    var wd = (d.getDay() + 6) % 7;
-    if (d <= addDays(sow, 6) && wd >= 5) return "This weekend";
-    if (d >= addDays(sow, 7) && d <= addDays(sow, 13)) return "Next week";
-    return "";
-  }
+  function spanText(e) { return C.cardWhen(e); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
-
+  function placeName(country) {
+    return /^(United Kingdom|United States|Netherlands|Philippines|Czech Republic)$/.test(country) ? "the " + country : country;
+  }
 
   // ---------- filtering ----------
   function matchQ(e) {
     if (!state.q) return true;
     return state.q.toLowerCase().split(/\s+/).filter(Boolean).every(function (w) { return e._hay.indexOf(w) >= 0; });
   }
-  function filtered(opts) {
-    opts = opts || {};
-    var when = opts.when != null ? opts.when : state.when;
-    var cat = opts.cat != null ? opts.cat : state.cat;
-    var country = opts.country != null ? opts.country : state.country;
-    var city = opts.city != null ? opts.city : state.city;
-    var r = range(when);
+  // every filter, with any of them overridden (for the live counts next to each option)
+  function filtered(o) {
+    var s = {};
+    Object.keys(state).forEach(function (k) { s[k] = o && o[k] != null ? o[k] : state[k]; });
+    var r = range(s.when);
+    var saved = s.saved ? C.savedIds() : null;
     return EVENTS.filter(function (e) {
-      return inRange(e, r) && (!cat || e.category === cat) &&
-        (!country || e.country === country) && (!city || e.city === city) && matchQ(e);
+      return inRange(e, r) && (!s.cat || e.category === s.cat) &&
+        (!s.country || e.country === s.country) && (!s.city || e.city === s.city) &&
+        (!s.who || (e._who && e._who[s.who])) && (!s.level || (e._lvl && e._lvl[s.level])) &&
+        (!s.stay || e.residential) && (!saved || saved.indexOf(e.id) >= 0) && matchQ(e);
     });
   }
   // {name, n} sorted by count, then name
@@ -148,123 +143,91 @@
     return Object.keys(c).map(function (k) { return { name: k, n: c[k] }; })
       .sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
   }
-  function placeName(country) {
-    return /^(United Kingdom|United States|Netherlands|Philippines|Czech Republic)$/.test(country) ? "the " + country : country;
+  function activeCount() {
+    return (state.when !== "all") + !!state.cat + !!state.country + !!state.city + !!state.who + !!state.level + !!state.stay + !!state.saved;
   }
 
   // ---------- header ----------
   function renderHeader() {
     var up = DATA.updated ? new Date(DATA.updated) : null;
     var el = document.getElementById("updated");
-    if (up && !isNaN(up)) {
+    if (el && up && !isNaN(up)) {
       el.textContent = "Updated " + WEEKDAYS[up.getDay()] + " " + up.getDate() + " " + MONTHS[up.getMonth()] +
         " at " + String(up.getHours()).padStart(2, "0") + ":" + String(up.getMinutes()).padStart(2, "0");
     }
-    var countries = {};
-    EVENTS.forEach(function (e) { if (e.country) countries[e.country] = 1; });
-    var week = EVENTS.filter(function (e) { return inRange(e, range("week")); }).length;
-    var month = EVENTS.filter(function (e) { return inRange(e, range("month")); }).length;
-    var html = "";
-    html += '<li class="kpi"><span class="kpi-num">' + EVENTS.length + '</span><span class="kpi-label">camps listed</span></li>';
-    html += '<li><button type="button" class="kpi-btn" data-when="week" aria-pressed="' + (state.when === "week") + '"><span class="kpi-num">' + week +
-      '</span><span class="kpi-label">on this week</span></button></li>';
-    html += '<li><button type="button" class="kpi-btn" data-when="month" aria-pressed="' + (state.when === "month") + '"><span class="kpi-num">' + month +
-      '</span><span class="kpi-label">on this month</span></button></li>';
-    html += '<li class="kpi"><span class="kpi-num">' + Object.keys(countries).length + '</span><span class="kpi-label">countries</span></li>';
-    document.getElementById("kpis").innerHTML = html;
   }
 
-  // ---------- filters UI ----------
-  function renderFilters() {
-    var box = document.getElementById("filters");
-    var tog = document.getElementById("style-toggle");
-    tog.textContent = filterStyle === "pills" ? "Use menus" : "Use pills";
-    tog.setAttribute("aria-label", filterStyle === "pills" ? "Switch filters to drop-down menus" : "Switch filters to pills");
-    var dateCounts = DATE_FILTERS.map(function (f) { return filtered({ when: f.key }).length; });
-    var catCounts = CATS.map(function (c) { return filtered({ cat: c }).length; });
-
-    if (filterStyle === "pills") {
-      var h = '<div class="chips" role="group" aria-label="When">';
-      DATE_FILTERS.forEach(function (f, i) {
-        if (f.key === "all") return;
-        var on = state.when === f.key;
-        h += '<button type="button" class="chip" data-when="' + f.key + '" aria-pressed="' + on + '">' +
-          '<span>' + f.label + '</span><span class="count">' + dateCounts[i] + '</span>' +
-          '<span class="x" aria-hidden="true">✕</span>' +
-          (on ? '<span class="visually-hidden">(selected, press to clear)</span>' : "") + '</button>';
-      });
-      h += '</div><div class="chips" role="group" aria-label="Type of camp">';
-      CATS.forEach(function (c, i) {
-        var on = state.cat === c;
-        h += '<button type="button" class="chip cat cat-' + i + '" data-cat="' + esc(c) + '" aria-pressed="' + on + '">' +
-          '<span class="dot" aria-hidden="true"></span><span>' + esc(c) + '</span><span class="count">' + catCounts[i] + '</span>' +
-          '<span class="x" aria-hidden="true">✕</span>' +
-          (on ? '<span class="visually-hidden">(selected, press to clear)</span>' : "") + '</button>';
-      });
-      h += '</div>';
-      var countries = tally(filtered({ country: "", city: "" }), "country");
-      if (state.country && !countries.some(function (c) { return c.name === state.country; })) countries.push({ name: state.country, n: 0 });
-      h += '<div class="chips" role="group" aria-label="Country">';
-      countries.forEach(function (c) {
-        var on = state.country === c.name;
-        h += '<button type="button" class="chip place" data-country="' + esc(c.name) + '" aria-pressed="' + on + '">' +
-          (flag(c.name) || ICON.globe) + '<span>' + esc(c.name) + '</span><span class="count">' + c.n + '</span>' +
-          '<span class="x" aria-hidden="true">✕</span>' +
-          (on ? '<span class="visually-hidden">(selected, press to clear)</span>' : "") + '</button>';
-      });
-      h += '</div>';
-      if (state.country) {
-        var cities = tally(filtered({ city: "" }), "city");
-        if (state.city && !cities.some(function (c) { return c.name === state.city; })) cities.push({ name: state.city, n: 0 });
-        if (cities.length) {
-          h += '<div class="chips cities" role="group" aria-label="Cities in ' + esc(placeName(state.country)) + '">';
-          cities.forEach(function (c) {
-            var on = state.city === c.name;
-            h += '<button type="button" class="chip place" data-city="' + esc(c.name) + '" aria-pressed="' + on + '">' +
-              ICON.pinSmall + '<span>' + esc(c.name) + '</span><span class="count">' + c.n + '</span>' +
-              '<span class="x" aria-hidden="true">✕</span>' +
-              (on ? '<span class="visually-hidden">(selected, press to clear)</span>' : "") + '</button>';
-          });
-          h += '</div>';
-        }
-      }
-      box.innerHTML = h;
-    } else {
-      var ci = CATS.indexOf(state.cat);
-      var m = '<div class="menus">';
-      m += '<div class="menu' + (state.when !== "all" ? " is-set" : "") + '"><span class="mdot" aria-hidden="true"></span>' +
-        '<label for="when-sel" class="visually-hidden">When</label><select id="when-sel">';
-      DATE_FILTERS.forEach(function (f, i) {
-        m += '<option value="' + f.key + '"' + (state.when === f.key ? " selected" : "") + '>' + f.label + ' (' + dateCounts[i] + ')</option>';
-      });
-      m += '</select>' + ICON.chev + '<button type="button" class="icon-btn" data-clear="when" aria-label="Clear date filter">' + ICON.x + '</button></div>';
-      m += '<div class="menu cat-menu' + (state.cat ? " is-set cat-" + ci : "") + '"><span class="mdot" aria-hidden="true"></span>' +
-        '<label for="cat-sel" class="visually-hidden">Type of camp</label><select id="cat-sel">';
-      m += '<option value="">All types (' + filtered({ cat: "" }).length + ')</option>';
-      CATS.forEach(function (c, i) {
-        m += '<option value="' + esc(c) + '"' + (state.cat === c ? " selected" : "") + '>' + esc(c) + ' (' + catCounts[i] + ')</option>';
-      });
-      m += '</select>' + ICON.chev + '<button type="button" class="icon-btn" data-clear="cat" aria-label="Clear type filter">' + ICON.x + '</button></div>';
-      var base = filtered({ country: "", city: "" });
-      m += '<div class="menu place-menu' + (state.country ? " is-set" : "") + '"><span class="mdot" aria-hidden="true"></span>' +
-        '<label for="place-sel" class="visually-hidden">Where</label><select id="place-sel">';
-      m += '<option value="">Anywhere (' + base.length + ')</option>';
-      var cur = state.city ? "t:" + state.country + "|" + state.city : state.country ? "c:" + state.country : "";
-      var ctl = tally(base, "country");
-      if (state.country && !ctl.some(function (c) { return c.name === state.country; })) ctl.push({ name: state.country, n: 0 });
-      ctl.forEach(function (c) {
-        var v = "c:" + c.name;
-        m += '<optgroup label="' + esc(c.name) + '">' +
-          '<option value="' + esc(v) + '"' + (cur === v ? " selected" : "") + '>All of ' + esc(placeName(c.name)) + ' (' + c.n + ')</option>';
-        tally(base.filter(function (e) { return e.country === c.name; }), "city").forEach(function (t) {
-          var tv = "t:" + c.name + "|" + t.name;
-          m += '<option value="' + esc(tv) + '"' + (cur === tv ? " selected" : "") + '>' + esc(t.name) + ', ' + esc(c.name) + ' (' + t.n + ')</option>';
-        });
-        m += '</optgroup>';
-      });
-      m += '</select>' + ICON.chev + '<button type="button" class="icon-btn" data-clear="place" aria-label="Clear place filter">' + ICON.x + '</button></div>';
-      box.innerHTML = m + "</div>";
+  // ---------- filter panel (desktop: left column; phones: bottom sheet) ----------
+  // One option: a toggle button with a live count. Pressing the selected one clears it.
+  function opt(f, v, label, n, extra) {
+    var on = state[f] === v;
+    return '<button type="button" class="fp-opt' + (extra && extra.cls ? " " + extra.cls : "") + '" data-f="' + f + '" data-v="' + esc(v) + '" aria-pressed="' + on + '"' +
+      (!n && !on ? " disabled" : "") + '>' + (extra && extra.pre ? extra.pre : "") +
+      '<span class="fp-label">' + esc(label) + '</span><span class="count">' + n + '</span></button>';
+  }
+  function group(title, body, open) {
+    return '<fieldset class="fp-group"' + (open ? ' data-open="1"' : "") + '><legend>' + title + '</legend><div class="fp-opts">' + body + '</div></fieldset>';
+  }
+  function panelHTML() {
+    var h = "";
+    var nOn = activeCount();
+    if (nOn) h += '<button type="button" class="fp-clear" data-reset="1">' + ICON.x + 'Clear ' + plural(nOn, "filter", "filters") + '</button>';
+    var saved = C.savedIds().length;
+    if (saved || state.saved) {
+      h += group("Your shortlist", opt("saved", "1", "Saved camps", filtered({ saved: "1" }).length, { cls: "fp-saved", pre: ICON.heart }));
     }
+    h += group("When", DATE_FILTERS.filter(function (f) { return f.key !== "all"; }).map(function (f) {
+      return opt("when", f.key, f.label, filtered({ when: f.key }).length);
+    }).join(""));
+    h += group("Type of camp", CATS.map(function (c, i) {
+      return opt("cat", c, c, filtered({ cat: c }).length, { cls: "cat cat-" + i, pre: '<span class="dot" aria-hidden="true"></span>' });
+    }).join(""));
+    var countries = tally(filtered({ country: "", city: "" }), "country");
+    if (state.country && !countries.some(function (c) { return c.name === state.country; })) countries.push({ name: state.country, n: 0 });
+    h += group("Country", countries.map(function (c) {
+      return opt("country", c.name, c.name, c.n, { pre: flag(c.name) || ICON.globe });
+    }).join(""));
+    if (state.country) {
+      var cities = tally(filtered({ city: "" }), "city");
+      if (state.city && !cities.some(function (c) { return c.name === state.city; })) cities.push({ name: state.city, n: 0 });
+      if (cities.length > 1 || state.city) {
+        h += group("Town in " + esc(placeName(state.country)), cities.map(function (c) {
+          return opt("city", c.name, c.name, c.n, { pre: ICON.pinSmall });
+        }).join(""));
+      }
+    }
+    h += group("Who it's for", WHO.map(function (w) { return opt("who", w[0], w[1], filtered({ who: w[0] }).length); }).join(""));
+    h += group("Level", LEVELS.map(function (w) { return opt("level", w[0], w[1], filtered({ level: w[0] }).length); }).join(""));
+    h += group("Stay", opt("stay", "1", "Overnight stay possible", filtered({ stay: "1" }).length));
+    h += '<p class="fp-note">Age and level follow each organiser’s own description. Camps that don’t give one are left out when you pick an age or level.</p>';
+    return h;
+  }
+  // phones: a few one-tap filters next to the Filters button
+  function quickHTML() {
+    var n = activeCount();
+    var h = '<button type="button" class="quick-open" data-sheet-open="1" aria-haspopup="dialog">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>' +
+      '<span>Filters</span>' + (n ? '<span class="quick-n">' + n + '<span class="visually-hidden"> on</span></span>' : "") + '</button>';
+    var q = [["when", "month", "This month"], ["when", "nextmonth", "Next month"], ["who", "kids", "Kids"], ["who", "juniors", "Juniors"],
+      ["who", "adults", "Adults"], ["level", "beginner", "Beginner"], ["stay", "1", "Overnight stay"]];
+    if (C.savedIds().length || state.saved) q.unshift(["saved", "1", "Saved"]);
+    if (state.country) q.unshift(["country", state.country, state.country]);
+    if (state.cat) q.unshift(["cat", state.cat, state.cat]);
+    q.forEach(function (x) {
+      var on = state[x[0]] === x[1];
+      h += '<button type="button" class="chip" data-f="' + x[0] + '" data-v="' + esc(x[1]) + '" aria-pressed="' + on + '">' +
+        '<span>' + esc(x[2]) + '</span>' + (on ? '<span class="x" aria-hidden="true">✕</span><span class="visually-hidden">(selected, press to clear)</span>' : "") + '</button>';
+    });
+    return h;
+  }
+  function renderFilters() {
+    var html = panelHTML();
+    document.querySelectorAll(".panel-body").forEach(function (b) { b.innerHTML = html; });
+    document.getElementById("quick").innerHTML = quickHTML();
+    var fab = document.getElementById("fab-filters");
+    if (fab) fab.lastChild.textContent = activeCount() ? "Filters · " + activeCount() + " on" : "Filters";
+    var show = document.getElementById("sheet-show");
+    if (show) { var n = filtered().length; show.textContent = n ? "Show " + plural(n, "camp", "camps") : "No camps match"; }
   }
 
   // ---------- heading ----------
@@ -273,16 +236,20 @@
     var where = state.city ? " in " + state.city + (state.city !== state.country ? ", " + state.country : "")
       : state.country ? " in " + placeName(state.country) : "";
     noun += where;
+    if (state.who) noun += " " + WHO_PHRASE[state.who];
+    if (state.level) noun += (state.who ? " (" + LEVEL_PHRASE[state.level].replace(/^for /, "") + ")" : " " + LEVEL_PHRASE[state.level]);
+    if (state.stay) noun += " with an overnight stay";
     var Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
     var t;
     switch (state.when) {
       case "week": t = Noun + " this week"; break;
       case "nextweek": t = Noun + " next week"; break;
       case "month": t = Noun + " this month"; break;
-      case "nextmonth": t = Noun + (where ? " during " : " in ") + MONTHS[(TODAY.getMonth() + 1) % 12]; break;
+      case "nextmonth": t = Noun + " during " + MONTHS[(TODAY.getMonth() + 1) % 12]; break;
       case "later": t = Noun + " from " + range("later")[0].getDate() + " " + MONTHS[range("later")[0].getMonth()]; break;
       default: t = "All upcoming " + noun;
     }
+    if (state.saved) t = "Your saved " + (t.indexOf("All upcoming ") === 0 ? t.slice(13) : t.charAt(0).toLowerCase() + t.slice(1));
     if (state.q) t += " matching “" + state.q + "”";
     document.getElementById("heading").textContent = t;
 
@@ -298,55 +265,16 @@
       }
       sub = plural(list.length, one, many) + " from " + rangeText(a, b);
     } else {
-      sub = "No " + many + " match these filters.";
+      sub = state.saved && !C.savedIds().length ? "You haven’t saved any camps yet. Press Save on a camp to add it to your shortlist." :
+        "No " + many + " match these filters.";
     }
     document.getElementById("subheading").textContent = sub;
   }
 
   // ---------- list ----------
-  // Organiser: the first line of every card; pressing it shows all their camps
-  function orgHTML(e) {
-    if (!e.organiser) return "";
-    return '<p class="row-org"><button type="button" class="org-btn" data-org="' + esc(e.organiser) + '" ' +
-      'title="Show all camps by ' + esc(e.organiser) + '">' + ICON.org +
-      '<span class="visually-hidden">Organiser: </span><span>' + esc(e.organiser) + '</span></button></p>';
-  }
-
-  function rowHTML(e, opts) {
-    opts = opts || {};
-    var placeTxt = C.placeText(e);
-    var facts = [];
-    if (e.ages) facts.push("<li><b>Ages</b> " + esc(e.ages) + "</li>");
-    if (e.level) facts.push("<li><b>Level</b> " + esc(e.level) + "</li>");
-    if (e.price) facts.push("<li><b>Price</b> " + esc(e.price) + "</li>");
-    var hasPin = e.lat != null && e.lng != null;
-    return '<article class="row ' + (opts.tile ? "tile " : "") + 'cat-' + e._cat + '">' +
-      orgHTML(e) +
-      '<div class="row-when">' +
-        (e.time ? '<span class="row-time">' + esc(e.time) + '</span>' : '<span class="visually-hidden">Time not given</span>') +
-        '<span class="tag">' + esc(e.category) + '</span>' +
-      '</div>' +
-      '<div class="row-body">' +
-        '<h3 class="row-title"><a href="' + esc(C.detailsURL(e)) + '">' + esc(e.title) + '</a></h3>' +
-        (placeTxt ? '<p class="row-venue">' + flag(e.country) + '<span>' + esc(placeTxt) + '</span></p>' : "") +
-        '<p class="row-span">' + (e.online ? "Online, " : "") + esc(spanText(e)) + '</p>' +
-        (facts.length ? '<ul class="facts">' + facts.join("") + '</ul>' : "") +
-        '<div class="actions">' +
-          '<a class="btn" href="' + esc(gcalURL(e)) + '" target="_blank" rel="noopener">' + ICON.cal +
-            '<span class="long">Add to calendar</span><span class="short">Calendar</span></a>' +
-          (hasPin ? '<button type="button" class="btn" data-pin="' + e._i + '">' + ICON.pin +
-            '<span class="long">Venue on map</span><span class="short">Map</span></button>' : "") +
-          '<a class="btn primary" href="' + esc(C.detailsURL(e)) + '" aria-label="Details: ' + esc(e.title) + '">Details' + ICON.arrow + '</a>' +
-        '</div>' +
-      '</div>' +
-    '</article>';
-  }
-
-  // ---------- Ko-fi support box ----------
   // share the site, or the filtered list the visitor is looking at
   function listShareBox() {
-    var filtered = state.when !== "all" || state.cat || state.country || state.city || state.q;
-    if (!filtered) return C.shareBoxHTML();
+    if (!activeCount() && !state.q) return C.shareBoxHTML();
     var head = document.getElementById("heading").textContent;
     var what = head.charAt(0).toLowerCase() + head.slice(1);
     return C.shareBoxHTML({
@@ -362,47 +290,57 @@
     if (slot) slot.innerHTML = state.view === "list" ? "" : listShareBox() + C.supportBoxHTML();
   }
 
-  function dayHead(d) {
-    var rel = relTag(d);
-    return '<div class="day-date"><span class="day-num">' + d.getDate() + '</span>' +
-      '<span class="day-wd">' + WEEKDAYS[d.getDay()] + '</span>' +
-      '<span class="day-mon">' + MONTHS[d.getMonth()] + (d.getFullYear() !== TODAY.getFullYear() ? " " + d.getFullYear() : "") + '</span>' +
-      (rel ? '<span class="rel">' + rel + '</span>' : "") + '</div>';
+  function monthHead(label, n, id) {
+    return '<h3 class="month-head"' + (id ? ' id="' + id + '"' : "") + '>' + label + '<span class="month-count">' + n + '</span></h3>';
   }
+  function cards(list) { return '<div class="cards">' + list.map(C.cardHTML).join("") + '</div>'; }
 
   function renderList(list) {
     var box = document.getElementById("view-list");
     if (!list.length) { box.innerHTML = emptyHTML(); return; }
-    var r = range(state.when);
-    var long = [], groups = {}, order = [];
+    var h = "";
+    if (state.sort !== "soon") {
+      var sorted = list.slice().sort(function (a, b) {
+        return (state.sort === "short" ? a._days - b._days : b._days - a._days) || a._s - b._s;
+      });
+      h = '<section class="month" aria-label="' + (state.sort === "short" ? "Shortest first" : "Longest first") + '">' + cards(sorted.slice(0, 12)) + '</section>' +
+        C.supportBoxHTML() + (sorted.length > 12 ? '<section class="month" aria-label="More camps">' + cards(sorted.slice(12)) + '</section>' : "");
+      box.innerHTML = h;
+      return;
+    }
+    var running = [], groups = {}, order = [];
     list.forEach(function (e) {
-      if (e._days >= 2 && e._s <= TODAY) { long.push(e); return; }
-      var d = e._s < r[0] ? r[0] : e._s;
-      var k = iso(d);
+      if (e._days >= 2 && e._s < TODAY) { running.push(e); return; }
+      var k = iso(e._s).slice(0, 7);
       if (!groups[k]) { groups[k] = []; order.push(k); }
       groups[k].push(e);
     });
     order.sort();
-    var h = "";
-    var boxAt = Math.min(3, order.length);  // Ko-fi: after the 3rd day, or at the end of a short list
-    var shareAt = order.length > 8 ? 8 : -1;  // send-to-a-friend: further down, never next to the Ko-fi box
+    var boxAt = Math.min(2, order.length);       // Ko-fi: after the 2nd month, or at the end of a short list
+    var shareAt = order.length > 4 ? 4 : -1;      // send to a friend: further down, never next to the Ko-fi box
     order.forEach(function (k, i) {
-      h += '<section class="day" aria-label="' + esc(rangeText(parseD(k), parseD(k))) + '">' + dayHead(parseD(k)) +
-        '<div class="day-items">' + groups[k].map(function (e) { return rowHTML(e); }).join("") + '</div></section>';
+      var d = parseD(k + "-01");
+      var label = MONTHS[d.getMonth()] + " " + d.getFullYear();
+      groups[k].sort(function (a, b) { return a._s - b._s; });
+      h += '<section class="month" aria-label="' + label + '">' + monthHead(label, groups[k].length) + cards(groups[k]) + '</section>';
       if (i + 1 === boxAt) h += C.supportBoxHTML();
       if (i + 1 === shareAt) h += listShareBox();
     });
     if (!order.length) h += C.supportBoxHTML();
-    if (long.length) {
-      h += '<section class="long-strip" aria-labelledby="long-h"><h3 id="long-h">Already running</h3>' +
-        '<p>Longer camps that have started and still take bookings for the remaining days or the next intake.</p>' +
-        '<div class="tiles">' + long.map(function (e) { return rowHTML(e, { tile: true }); }).join("") + '</div></section>';
+    if (running.length) {
+      h += '<section class="month long-strip" aria-labelledby="long-h">' + monthHead("Already running", running.length, "long-h") +
+        '<p class="month-note">Longer camps that have started and still take bookings for the remaining days or the next intake.</p>' +
+        cards(running) + '</section>';
     }
     box.innerHTML = h;
   }
 
   function emptyHTML() {
-    return '<div class="empty"><p>Nothing matches right now. Try a wider date range or another type of camp.</p>' +
+    if (state.saved && !C.savedIds().length) {
+      return '<div class="empty"><p>Your shortlist is empty. Press <b>Save</b> on any camp to keep it here. It stays in this browser only.</p>' +
+        '<button type="button" class="btn" data-reset="1">Show all upcoming camps</button></div>';
+    }
+    return '<div class="empty"><p>Nothing matches right now. Try a wider date range, another age or level, or another type of camp.</p>' +
       '<button type="button" class="btn" data-reset="1">Show all upcoming camps</button></div>';
   }
 
@@ -461,7 +399,7 @@
     var el = document.getElementById("cal-list");
     if (!el) return;
     el.innerHTML = '<h3>' + rangeText(d, d) + ': ' + plural(evs.length, "camp", "camps") + '</h3>' +
-      (evs.length ? '<div class="day-items">' + evs.map(function (e) { return rowHTML(e); }).join("") + '</div>' :
+      (evs.length ? '<div class="cards">' + evs.map(C.cardHTML).join("") + '</div>' :
         '<p class="results-sub">No camps on this day with the current filters.</p>');
   }
 
@@ -553,6 +491,10 @@
       var last = crumbs.querySelector("[aria-current]");
       if (last) last.textContent = c.name;
     }
+    var soon = document.querySelector(".soon");
+    if (soon) soon.hidden = state.view !== "list";
+    var sort = document.querySelector(".sort");
+    if (sort) sort.hidden = state.view !== "list";
   }
 
   var pendingFocus = null;
@@ -564,6 +506,7 @@
     document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === state.view)); });
     // top menu: Camps / Calendar / Map follow the current view
     document.querySelectorAll(".menu [data-nav]").forEach(function (a) {
+      if (!/^(list|calendar|map)$/.test(a.dataset.nav)) return;
       if (a.dataset.nav === state.view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     ["list", "calendar", "map"].forEach(function (v) { document.getElementById("view-" + v).hidden = v !== state.view; });
@@ -575,17 +518,17 @@
       else window.addEventListener("load", function () { renderMap(filtered(), pendingFocus); }, { once: true });
       pendingFocus = null;
     }
-    // keep a selected chip visible inside its horizontally scrolling row
-    document.querySelectorAll(".chips").forEach(function (row) {
-      var on = row.querySelector('[aria-pressed="true"]');
-      if (!on) return;
+    // keep a selected chip visible inside the scrolling quick-filter row
+    var row = document.getElementById("quick"), on = row.querySelector('[aria-pressed="true"]');
+    if (on) {
       var l = on.offsetLeft - row.offsetLeft, r = l + on.offsetWidth;
       if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - 16);
-    });
+    }
     renderSupportSlot();
     C.showNativeShare();
-    var qc = document.getElementById("q-clear");
-    qc.hidden = !state.q;
+    C.syncSaved();
+    document.getElementById("q-clear").hidden = !state.q;
+    document.getElementById("sort").value = state.sort;
     writeURL();
   }
 
@@ -603,13 +546,33 @@
   document.getElementById("q-clear").addEventListener("click", function () {
     qInput.value = ""; state.q = ""; render(); qInput.focus();
   });
-  document.getElementById("style-toggle").addEventListener("click", function () {
-    filterStyle = filterStyle === "pills" ? "menus" : "pills";
-    try { localStorage.setItem("ttc-filter-style", filterStyle); } catch (err) {}
-    render();
-    var first = document.querySelector("#filters button, #filters select");
+
+  // the bottom sheet (phones): a native modal dialog, so focus stays inside and Esc closes it
+  var sheet = document.getElementById("filter-sheet");
+  var sheetOpener = null;
+  function openSheet(from) {
+    sheetOpener = from;
+    if (sheet.showModal) sheet.showModal(); else sheet.setAttribute("open", "");
+    document.documentElement.classList.add("sheet-open");
+    var first = sheet.querySelector(".fp-opt, .fp-clear");
     if (first) first.focus();
+  }
+  function closeSheet() {
+    if (sheet.close) sheet.close(); else sheet.removeAttribute("open");
+  }
+  sheet.addEventListener("close", function () {
+    document.documentElement.classList.remove("sheet-open");
+    var b = document.querySelector("#quick .quick-open");
+    if (b) b.focus(); else if (sheetOpener) sheetOpener.focus();
+    document.getElementById("results").scrollIntoView({ block: "start" });
   });
+  // a tap on the dimmed backdrop closes the sheet
+  sheet.addEventListener("click", function (ev) { if (ev.target === sheet) closeSheet(); });
+
+  function resetFilters() {
+    state.when = "all"; state.cat = ""; state.country = ""; state.city = ""; state.who = ""; state.level = "";
+    state.stay = ""; state.saved = ""; state.q = ""; state.m = ""; qInput.value = "";
+  }
 
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest("button, a");
@@ -622,38 +585,21 @@
       document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (t.dataset.when && t.matches(".chip, .kpi-btn")) {
-      var key = t.dataset.when;
-      state.when = state.when === key ? "all" : key;
-      state.m = ""; calSelected = null;
-      var refocus = t.matches(".kpi-btn") ? null : "[data-when='" + key + "'].chip";
+    if (t.dataset.sheetOpen) { openSheet(t); return; }
+    if (t.dataset.sheetClose) { closeSheet(); return; }
+    if (t.dataset.f) {
+      var f = t.dataset.f, v = t.dataset.v;
+      state[f] = state[f] === v ? (f === "when" ? "all" : "") : v;
+      if (f === "country") state.city = "";
+      if (f === "when") { state.m = ""; calSelected = null; }
+      // put focus back on the same option, in the same place (panel, sheet or quick row)
+      var where = t.closest(".panel-body, #quick");
+      var inSheet = !!t.closest(".sheet");
       render();
-      if (t.matches(".kpi-btn")) document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
-      if (refocus) { var b = document.querySelector(refocus); if (b) b.focus(); }
-      return;
-    }
-    if (t.dataset.cat !== undefined && t.matches(".chip")) {
-      var c = t.dataset.cat;
-      state.cat = state.cat === c ? "" : c;
-      render();
-      var b2 = document.querySelector('.chip[data-cat="' + c.replace(/"/g, '\\"') + '"]');
-      if (b2) b2.focus();
-      return;
-    }
-    if (t.dataset.clear) {
-      if (t.dataset.clear === "when") { state.when = "all"; state.m = ""; }
-      else if (t.dataset.clear === "place") { state.country = ""; state.city = ""; }
-      else state.cat = "";
-      render();
-      var sel = document.getElementById({ when: "when-sel", cat: "cat-sel", place: "place-sel" }[t.dataset.clear]);
-      if (sel) sel.focus();
-      return;
-    }
-    if (t.dataset.org) {
-      state.q = t.dataset.org; qInput.value = state.q;
-      state.when = "all"; state.cat = ""; state.country = ""; state.city = "";
-      render();
-      document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      var sel = '[data-f="' + f + '"][data-v="' + v.replace(/"/g, '\\"') + '"]';
+      var back = where && where.id === "quick" ? document.querySelector("#quick " + sel)
+        : document.querySelector((inSheet ? ".sheet " : ".filter-panel ") + sel);
+      if (back) back.focus();
       return;
     }
     if (t.dataset.supportHide) {
@@ -662,22 +608,11 @@
       if (hd) hd.focus({ preventScroll: true });
       return;
     }
-    if (t.dataset.reset) { state.when = "all"; state.cat = ""; state.country = ""; state.city = ""; state.q = ""; qInput.value = ""; render(); return; }
-    if (t.dataset.country !== undefined && t.matches(".chip")) {
-      var co = t.dataset.country;
-      state.country = state.country === co ? "" : co;
-      state.city = "";
+    if (t.dataset.reset) {
+      resetFilters();
       render();
-      var b3 = document.querySelector('.chip[data-country="' + co.replace(/"/g, '\\"') + '"]');
-      if (b3) b3.focus();
-      return;
-    }
-    if (t.dataset.city !== undefined && t.matches(".chip")) {
-      var ct = t.dataset.city;
-      state.city = state.city === ct ? "" : ct;
-      render();
-      var b4 = document.querySelector('.chip[data-city="' + ct.replace(/"/g, '\\"') + '"]');
-      if (b4) b4.focus();
+      var fb = t.closest(".sheet") ? sheet.querySelector(".fp-opt") : document.getElementById("heading");
+      if (fb) fb.focus({ preventScroll: true });
       return;
     }
     if (t.dataset.pin) {
@@ -706,22 +641,44 @@
       if (cl && window.matchMedia("(max-width: 720px)").matches) cl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
-  document.addEventListener("change", function (ev) {
-    if (ev.target.id === "when-sel") { state.when = ev.target.value; state.m = ""; calSelected = null; render(); document.getElementById("when-sel").focus(); }
-    if (ev.target.id === "cat-sel") { state.cat = ev.target.value; render(); document.getElementById("cat-sel").focus(); }
-    if (ev.target.id === "place-sel") {
-      var v = ev.target.value;
-      if (!v) { state.country = ""; state.city = ""; }
-      else if (v.indexOf("c:") === 0) { state.country = v.slice(2); state.city = ""; }
-      else { var parts = v.slice(2).split("|"); state.country = parts[0]; state.city = parts.slice(1).join("|"); }
+  document.getElementById("sort").addEventListener("change", function (ev) { state.sort = ev.target.value; render(); });
+
+  // the hero finder: same filters, applied in place
+  var finder = document.querySelector(".finder");
+  if (finder) {
+    var fs = finder.elements;
+    fs.country.value = state.country ? slug(state.country) : "";
+    fs.when.value = state.when === "all" ? "" : state.when;
+    fs.who.value = state.who;
+    finder.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      state.country = ""; state.city = "";
+      EVENTS.some(function (e) { if (e.country && slug(e.country) === fs.country.value) { state.country = e.country; return true; } });
+      state.when = fs.when.value || "all"; state.m = "";
+      state.who = fs.who.value;
+      state.view = "list";
       render();
-      document.getElementById("place-sel").focus();
-    }
+      document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("heading").focus({ preventScroll: true });
+    });
+  }
+
+  // saving or removing a camp changes the shortlist counts (and the list, when it is showing saved camps)
+  document.addEventListener("ttc:saved", function () {
+    if (state.saved && state.view === "list") render(); else renderFilters();
   });
+
+  // the floating Filters button shows only while the quick-filter row is out of sight
+  var fabBtn = document.getElementById("fab-filters");
+  if (fabBtn && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (en) { fabBtn.hidden = en[0].isIntersecting; }).observe(document.getElementById("quick"));
+  }
+
   var lastPhone = window.matchMedia("(max-width: 720px)").matches;
   window.addEventListener("resize", function () {
     var p = window.matchMedia("(max-width: 720px)").matches;
     if (p !== lastPhone) { lastPhone = p; if (state.view === "calendar") render(); }
+    if (!window.matchMedia("(max-width: 900px)").matches && sheet.open) closeSheet();
   });
 
   render();

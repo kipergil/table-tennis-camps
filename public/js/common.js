@@ -205,10 +205,121 @@
     }
   });
 
+  // "Hide for now" on any Ko-fi box (pages without their own handler)
+  document.addEventListener("click", function (ev) {
+    if (ev.target.closest("[data-support-hide]")) hideSupport();
+  });
+
   document.querySelectorAll("[data-share-slot]").forEach(function (el) {
     el.innerHTML = shareBoxHTML({ heading: el.dataset.heading || undefined });
     showNativeShare(el);
   });
+
+  // ---------- who / level groups (from the organiser's own wording; null when not given) ----------
+  function whoOf(e) {
+    var a = (e.ages || "").toLowerCase();
+    if (!a) return null;
+    if (/all ages/.test(a)) return { kids: 1, juniors: 1, adults: 1 };
+    var s = {}, m, lo = null, hi = null;
+    if (/kid|child/.test(a)) s.kids = 1;
+    if (/junior|youth/.test(a)) s.juniors = 1;
+    if (/adult/.test(a)) s.adults = 1;
+    if ((m = a.match(/(\d+)\s*(?:to|-|–)\s*(\d+)/))) { lo = +m[1]; hi = +m[2]; }
+    else if ((m = a.match(/(\d+)\s*(?:\+|and up|and over|or older)/))) { lo = +m[1]; hi = 99; }
+    else if ((m = a.match(/under\s*(\d+)/))) { lo = 0; hi = +m[1] - 1; }
+    else if ((m = a.match(/up to\s*(\d+)/))) { lo = 0; hi = +m[1]; }
+    if (lo != null) {
+      if (lo <= 12) s.kids = 1;
+      if (lo <= 17 && hi >= 13) s.juniors = 1;
+      if (hi > 18) s.adults = 1;
+    }
+    return s;
+  }
+  function levelOf(e) {
+    var l = (e.level || "").toLowerCase();
+    if (!l) return null;
+    if (/all levels/.test(l)) return { beginner: 1, intermediate: 1, advanced: 1 };
+    var s = {};
+    if (/beginner|novice/.test(l)) s.beginner = 1;
+    if (/intermediate/.test(l)) s.intermediate = 1;
+    if (/advanced(?! beginner)|competitive|tournament|performance|elite/.test(l)) s.advanced = 1;
+    if (s.beginner && s.advanced) s.intermediate = 1;
+    return s;
+  }
+
+  function slug(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+
+  // ---------- saved camps: a shortlist kept in this browser only ----------
+  var SAVED_KEY = "ttc-saved";
+  function savedIds() {
+    try { var v = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (err) { return []; }
+  }
+  function isSaved(id) { return savedIds().indexOf(id) >= 0; }
+  function setSaved(id, on) {
+    var ids = savedIds().filter(function (x) { return x !== id; });
+    if (on) ids.push(id);
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(ids)); } catch (err) { return false; }
+    return true;
+  }
+  ICON.heart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.3-9.2C1.4 7.4 3.6 4 7 4c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 15.4 12 20 12 20z"/></svg>';
+  function syncSaved(root) {
+    var ids = savedIds();
+    (root || document).querySelectorAll("[data-save]").forEach(function (b) {
+      var on = ids.indexOf(b.dataset.save) >= 0;
+      b.setAttribute("aria-pressed", String(on));
+      var t = b.querySelector(".save-text");
+      if (t) t.textContent = on ? "Saved" : "Save";
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-save]");
+    if (!b) return;
+    var on = b.getAttribute("aria-pressed") !== "true";
+    if (!setSaved(b.dataset.save, on)) return;
+    syncSaved();
+    document.dispatchEvent(new CustomEvent("ttc:saved"));
+  });
+  syncSaved();
+
+  // ---------- camp card (same markup as the server's CampCard) ----------
+  var SHORT_WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function cardWhen(e) {
+    var s = e._s, en = e._e, y = TODAY.getFullYear();
+    var f = function (d, yr) { return SHORT_WD[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3) + (yr ? " " + d.getFullYear() : ""); };
+    if (e._days === 1) return f(s, s.getFullYear() !== y);
+    var yr = en.getFullYear() !== y || s.getFullYear() !== en.getFullYear();
+    return f(s, yr && s.getFullYear() !== en.getFullYear()) + " to " + f(en, yr) + ", " + e._days + " days";
+  }
+  function cardHTML(e) {
+    var place = [e.city, e.country].filter(Boolean).join(", ") || placeText(e);
+    var facts = [];
+    if (place) facts.push('<li class="f-place">' + flag(e.country) + '<span>' + esc(place) + '</span></li>');
+    if (e.online) facts.push("<li>Online</li>");
+    if (e.ages) facts.push("<li>" + esc(e.ages) + "</li>");
+    if (e.level) facts.push("<li>" + esc(e.level) + "</li>");
+    if (e.from) facts.push('<li class="f-price">' + esc(e.from) + "</li>");
+    if (e.residential) facts.push("<li>Overnight stay</li>");
+    var url = detailsURL(e);
+    return '<article class="card cat-' + e._cat + '">' +
+      '<div class="card-date" aria-hidden="true"><span class="cd-wd">' + SHORT_WD[e._s.getDay()] + '</span><span class="cd-day">' + e._s.getDate() +
+        '</span><span class="cd-mon">' + MONTHS[e._s.getMonth()].slice(0, 3) + '</span></div>' +
+      '<div class="card-body">' +
+        (e.organiser ? '<p class="row-org"><a class="org-btn" href="/organisers/' + slug(e.organiser) + '" title="All camps by ' + esc(e.organiser) + '">' + ICON.org +
+          '<span class="visually-hidden">Organiser: </span><span>' + esc(e.organiser) + '</span></a></p>' : "") +
+        '<h3 class="card-title"><a href="' + esc(url) + '">' + esc(e.title) + '</a></h3>' +
+        '<p class="card-when">' + esc(cardWhen(e)) + (e.time ? ", from " + esc(e.time) : "") + '</p>' +
+        (facts.length ? '<ul class="card-facts">' + facts.join("") + '</ul>' : "") +
+      '</div>' +
+      '<div class="card-side">' +
+        '<span class="tag">' + esc(e.category) + '</span>' +
+        '<div class="card-actions">' +
+          '<button type="button" class="save-btn" data-save="' + esc(e.id) + '" aria-pressed="' + isSaved(e.id) + '" aria-label="Save ' + esc(e.title) + '">' +
+            ICON.heart + '<span class="save-text" aria-hidden="true">' + (isSaved(e.id) ? "Saved" : "Save") + '</span></button>' +
+          '<a class="btn primary" href="' + esc(url) + '" aria-label="Details: ' + esc(e.title) + '">Details' + ICON.arrow + '</a>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }
 
   window.TTC = {
     DATA: DATA, CATS: CATS, WEEKDAYS: WEEKDAYS, MONTHS: MONTHS, TODAY: TODAY,
@@ -216,6 +327,7 @@
     esc: esc, tagged: tagged, mapsURL: mapsURL, gcalURL: gcalURL, detailsURL: detailsURL,
     hostOf: hostOf, placeText: placeText, ICON: ICON, flag: flag,
     supportBoxHTML: supportBoxHTML, hideSupport: hideSupport, supportHidden: supportHidden,
-    shareBoxHTML: shareBoxHTML, showNativeShare: showNativeShare, SITE_URL: SITE_URL
+    shareBoxHTML: shareBoxHTML, showNativeShare: showNativeShare, SITE_URL: SITE_URL,
+    whoOf: whoOf, levelOf: levelOf, slug: slug, savedIds: savedIds, syncSaved: syncSaved, cardHTML: cardHTML, cardWhen: cardWhen
   };
 })();
