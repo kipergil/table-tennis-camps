@@ -1,3 +1,5 @@
+import { getUpcomingCamps } from "@/lib/data";
+import { MIN_INDEX, TYPES, countryHref, groupBy, organiserHref } from "@/lib/landing";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { KOFI_URL, safeJson } from "@/lib/site";
 
@@ -33,15 +35,17 @@ const SendIcon = () => (
   <svg viewBox="0 0 24 24" strokeWidth="2.2" {...stroke} aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></svg>
 );
 
-export type NavKey = "list" | "calendar" | "map" | "about" | null;
+export type NavKey = "list" | "countries" | "types" | "calendar" | "map" | "about" | null;
 const NAV: { key: Exclude<NavKey, null>; href: string; label: string }[] = [
   { key: "list", href: "/", label: "Camps" },
+  { key: "countries", href: "/countries", label: "Countries" },
+  { key: "types", href: "/types", label: "Types" },
   { key: "calendar", href: "/calendar", label: "Calendar" },
   { key: "map", href: "/map", label: "Map" },
   { key: "about", href: "/about", label: "About" },
 ];
 
-/** Top bar: brand, main menu (Camps · Calendar · Map · About) and the Ko-fi link. */
+/** Top bar: brand, main menu (Camps · Countries · Types · Calendar · Map · About) and the Ko-fi link. */
 export function SiteNav({ active }: { active: NavKey }) {
   return (
     <nav className="topbar" aria-label="Main">
@@ -62,10 +66,28 @@ export function SiteNav({ active }: { active: NavKey }) {
   );
 }
 
-export function SiteFooter({ children }: { children?: React.ReactNode }) {
+/** Footer: link lists to the country, type and organiser pages (internal links for visitors and search engines). */
+export async function SiteFooter({ children }: { children?: React.ReactNode }) {
+  const camps = await getUpcomingCamps();
+  const countries = groupBy(camps, (c) => c.country).filter((g) => g.count >= MIN_INDEX);
+  const organisers = groupBy(camps, (c) => c.organiser).filter((g) => g.count >= MIN_INDEX);
   return (
     <footer className="site-foot">
       <div className="wrap">
+        <nav className="foot-links" aria-label="Browse camps">
+          <div>
+            <h2>By country</h2>
+            <ul>{countries.map((g) => <li key={g.slug}><a href={countryHref(g.name)}>{g.name}</a></li>)}<li><a href="/countries">All countries</a></li></ul>
+          </div>
+          <div>
+            <h2>By type</h2>
+            <ul>{TYPES.map((t) => <li key={t.slug}><a href={`/types/${t.slug}`}>{t.name}</a></li>)}</ul>
+          </div>
+          <div>
+            <h2>By organiser</h2>
+            <ul>{organisers.map((g) => <li key={g.slug}><a href={organiserHref(g.name)}>{g.name}</a></li>)}<li><a href="/organisers">All organisers</a></li></ul>
+          </div>
+        </nav>
         <p>
           {children ??
             "Listings are gathered automatically from public pages and checked by hand where they can't be. Dates, prices and places can change and may contain errors, so always check the organiser's page (open a camp, then use its big button) before you book or travel."}

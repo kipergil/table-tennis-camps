@@ -286,11 +286,11 @@ export function siteJsonLd() {
   ];
 }
 
-export function campListJsonLd(camps: Camp[]) {
+export function campListJsonLd(camps: Camp[], name = "Upcoming table tennis camps") {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: "Upcoming table tennis camps",
+    name,
     numberOfItems: camps.length,
     itemListElement: camps.slice(0, 100).map((c, i) => ({ "@type": "ListItem", position: i + 1, url: abs(campHref(c)), name: c.title })),
   };

@@ -1,6 +1,7 @@
 import { CalIcon, ArrowIcon, OrgIcon } from "@/components/chrome";
 import { type Camp, CATEGORIES } from "@/lib/data";
 import { COUNTRY_CODES } from "@/lib/flags";
+import { organiserHref } from "@/lib/landing";
 import { campHref, days, gcalLink, parseDay, placeText, spanText } from "@/lib/seo";
 
 const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "UTC" });
@@ -19,7 +20,7 @@ export function OrgLink({ organiser }: { organiser: string }) {
   if (!organiser) return null;
   return (
     <p className="row-org">
-      <a className="org-btn" href={`/?q=${encodeURIComponent(organiser)}`} title={`Show all camps by ${organiser}`}>
+      <a className="org-btn" href={organiserHref(organiser)} title={`All camps by ${organiser}`}>
         <OrgIcon /><span className="visually-hidden">Organiser: </span><span>{organiser}</span>
       </a>
     </p>
