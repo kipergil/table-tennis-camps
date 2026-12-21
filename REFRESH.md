@@ -208,7 +208,7 @@ Add each new camp as an object with every field the page supports:
 
 ```bash
 python3 scripts/update_events.py
-curl -s https://table-tennis-camps.vercel.app/data/events.json | python3 -c "import json,sys; print(json.load(sys.stdin)['count'], 'camps live')"
+curl -s https://www.tabletenniscamps.com/data/events.json | python3 -c "import json,sys; print(json.load(sys.stdin)['count'], 'camps live')"
 ```
 
 The `feed:` log line gives the number of live camps; it should be similar to last

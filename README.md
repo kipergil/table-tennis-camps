@@ -5,7 +5,7 @@ holiday camps, adult and club camps, high-performance camps, residential camps a
 skills clinics. Free, no accounts, refreshed every Friday. Every listing links to
 a public organiser or booking page.
 
-Live at https://table-tennis-camps.vercel.app, deployed on Vercel from `main`.
+Live at https://www.tabletenniscamps.com, deployed on Vercel from `main`.
 
 ## How it fits together
 
