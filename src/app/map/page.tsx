@@ -6,7 +6,7 @@ export const revalidate = 900;
 
 export const metadata: Metadata = {
   title: "Map of table tennis camps",
-  description: "Find table tennis camps near you on the map: holiday camps, adult and club camps, high-performance training and skills clinics around the world.",
+  description: "Find table tennis camps near you on a world map: holiday, adult, high-performance and residential camps and skills clinics, with venue details.",
   alternates: { canonical: "/map" },
   openGraph: { ...OG_BASE, url: "/map", title: "Table tennis camps on the map", images: [OG_IMAGE] },
 };

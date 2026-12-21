@@ -6,7 +6,7 @@ export const revalidate = 900;
 
 export const metadata: Metadata = {
   title: "Calendar of table tennis camps",
-  description: "Every upcoming table tennis camp on a month-by-month calendar: holiday camps, adult and club camps, high-performance training and skills clinics worldwide.",
+  description: "Month-by-month calendar of upcoming table tennis camps worldwide: holiday, adult, high-performance and residential camps and skills clinics.",
   alternates: { canonical: "/calendar" },
   openGraph: { ...OG_BASE, url: "/calendar", title: "Table tennis camps calendar", images: [OG_IMAGE] },
 };

@@ -535,6 +535,26 @@
   }
 
   // ---------- render ----------
+  // The server renders the heading, tagline, title and breadcrumb for the page's own view; keep them in step
+  // when the view switch changes the view without a reload.
+  var COPY = null;
+  try { COPY = JSON.parse(document.querySelector(".hero[data-copy]").getAttribute("data-copy")); } catch (e) { COPY = null; }
+  function syncCopy() {
+    var c = COPY && COPY[state.view];
+    if (!c) return;
+    var h1 = document.querySelector(".hero-title");
+    if (h1) { h1.textContent = c.h1[0]; var em = document.createElement("em"); em.textContent = c.h1[1]; h1.appendChild(em); }
+    var tag = document.querySelector(".hero .tagline");
+    if (tag) tag.textContent = c.tagline;
+    document.title = c.title;
+    var crumbs = document.querySelector("#results .crumbs");
+    if (crumbs) {
+      crumbs.hidden = state.view === "list";
+      var last = crumbs.querySelector("[aria-current]");
+      if (last) last.textContent = c.name;
+    }
+  }
+
   var pendingFocus = null;
   function render() {
     var list = filtered();
@@ -547,6 +567,7 @@
       if (a.dataset.nav === state.view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     ["list", "calendar", "map"].forEach(function (v) { document.getElementById("view-" + v).hidden = v !== state.view; });
+    syncCopy();
     if (state.view === "list") renderList(list);
     if (state.view === "calendar") renderCalendar(list);
     if (state.view === "map") {
