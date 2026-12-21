@@ -1,4 +1,5 @@
 import { CampList, Flag } from "@/components/camp-list";
+import { LegacyScripts } from "@/components/legacy-scripts";
 import { Breadcrumbs, type Crumb, JsonLd, type NavKey, SiteFooter, SiteNav, SupportBox } from "@/components/chrome";
 import { type Camp, today } from "@/lib/data";
 import type { Group } from "@/lib/landing";
@@ -67,6 +68,8 @@ export function LandingPage(props: {
         </div>
       </main>
       <SiteFooter />
+      {/* common.js: the Save buttons on the cards and the Ko-fi box's "Hide for now" */}
+      <LegacyScripts src={["/js/common.js"]} />
     </>
   );
 }

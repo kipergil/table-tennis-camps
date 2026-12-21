@@ -217,6 +217,25 @@ export function parsePrice(text: string, country: string): { price: number; curr
   return null;
 }
 
+/** "€139", "C$318": the currency's own symbol, no decimals for whole amounts. */
+export function money(p: { price: number; currency: string }): string {
+  try {
+    return new Intl.NumberFormat("en-GB", { style: "currency", currency: p.currency, maximumFractionDigits: p.price % 1 ? 2 : 0 }).format(p.price);
+  } catch {
+    return `${p.price} ${p.currency}`;
+  }
+}
+
+/** Short price for cards: "From €139" when the text lists several prices, "£75 a day", or "€279". Empty if none. */
+export function priceLabel(c: Pick<Camp, "price" | "country">): string {
+  const p = parsePrice(c.price, c.country);
+  if (!p) return "";
+  const m = money(p);
+  if (/per day|a day|daily/i.test(c.price) && !/\(2 hours daily\)/i.test(c.price)) return `${m} a day`;
+  if (/^from|without|with |after|,\s*[€£$]|\bor\b/i.test(c.price)) return `From ${m}`;
+  return m;
+}
+
 const POSTCODE: Record<string, RegExp> = {
   "United Kingdom": /\b([A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2})\b/i,
   "United States": /\b(\d{5})(?:-\d{4})?\s*$/,

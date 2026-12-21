@@ -1,59 +1,100 @@
-import { CampList } from "@/components/camp-list";
+import { CampList, Flag, StartingSoon } from "@/components/camp-list";
 import { Breadcrumbs, DataBlob, JsonLd, LEAFLET, LEAFLET_CLUSTER, SiteFooter, SiteNav } from "@/components/chrome";
 import { LegacyScripts } from "@/components/legacy-scripts";
 import { getFeed, getUpcomingCamps, today } from "@/lib/data";
-import { campListJsonLd, siteJsonLd } from "@/lib/seo";
+import { countryHref, groupBy } from "@/lib/landing";
+import { campListJsonLd, priceLabel, siteJsonLd } from "@/lib/seo";
 
 export type View = "list" | "calendar" | "map";
 
-const COPY: Record<View, { h1: [string, string]; title: string; tagline: string; path: string; name: string }> = {
-  list: {
-    h1: ["Every upcoming table tennis camp, ", "in one place"],
-    title: "Table Tennis Camps: every upcoming table tennis camp, in one place",
-    tagline: "Holiday camps, club and adult camps, high-performance training and skills clinics for every level, around the world. Free, no account, refreshed every Friday.",
-    path: "/", name: "Camps",
-  },
-  calendar: {
-    h1: ["Table tennis camps ", "calendar"],
-    title: "Calendar of table tennis camps · Table Tennis Camps",
-    tagline: "Every upcoming camp on a month-by-month calendar. Pick a day to see what starts then, or filter by type and country.",
-    path: "/calendar", name: "Calendar",
-  },
-  map: {
-    h1: ["Table tennis camps ", "on the map"],
-    title: "Map of table tennis camps · Table Tennis Camps",
-    tagline: "Every upcoming camp with a confirmed venue, on one map. Zoom in to find camps near you, then open one for the details.",
-    path: "/map", name: "Map",
-  },
-};
+type Copy = { h1: [string, string]; title: string; tagline: string; path: string; name: string };
+
+function copyFor(n: number, countries: number): Record<View, Copy> {
+  return {
+    list: {
+      h1: ["Table tennis camps ", "worldwide"],
+      title: "Table Tennis Camps: every upcoming table tennis camp, in one place",
+      tagline: `${n} upcoming camps in ${countries} countries, for every age and level: holiday camps, club and adult courses, high-performance training and skills clinics. Free, no account, checked every Friday.`,
+      path: "/", name: "Camps",
+    },
+    calendar: {
+      h1: ["Table tennis camps ", "calendar"],
+      title: "Calendar of table tennis camps · Table Tennis Camps",
+      tagline: "Every upcoming camp on a month-by-month calendar. Pick a day to see what starts then, or filter by type, country, age and level.",
+      path: "/calendar", name: "Calendar",
+    },
+    map: {
+      h1: ["Table tennis camps ", "on the map"],
+      title: "Map of table tennis camps · Table Tennis Camps",
+      tagline: "Every upcoming camp with a confirmed venue, on one map. Zoom in to find camps near you, then open one for the details.",
+      path: "/map", name: "Map",
+    },
+  };
+}
+
+const WHEN = [
+  ["", "Any time"], ["week", "This week"], ["nextweek", "Next week"], ["month", "This month"], ["nextmonth", "Next month"], ["later", "Later"],
+] as const;
+const WHO = [["", "Any age"], ["kids", "Kids (up to 12)"], ["juniors", "Juniors (13 to 17)"], ["adults", "Adults"]] as const;
 
 const fmtUpdated = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+const FilterIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+);
 
 /** The camp list, calendar and map share one page; `view` picks which one shows first. */
 export async function Home({ view }: { view: View }) {
   const [camps, feed] = await Promise.all([getUpcomingCamps(), getFeed()]);
   const t = today();
-  const countries = new Set(camps.map((c) => c.country).filter(Boolean)).size;
-  const monthEnd = `${t.slice(0, 8)}31`;
-  const thisMonth = camps.filter((c) => c.start <= monthEnd).length;
+  const countries = groupBy(camps, (c) => c.country);
+  const COPY = copyFor(camps.length, countries.length);
   const updated = feed.updated ? `Updated ${fmtUpdated.format(new Date(feed.updated))}` : "";
+  // the browser list shows the same short price as the server cards
+  const events = { ...feed, events: feed.events.map((e) => ({ ...e, from: priceLabel(e) })) };
   return (
     <>
       <JsonLd data={view === "list" ? [...siteJsonLd(), campListJsonLd(camps)] : siteJsonLd()} />
       <a className="skip-link" href="#results">Skip to results</a>
       <header className="site-header">
         <SiteNav active={view} />
-        {/* app.js swaps these texts when the List / Calendar / Map switch changes the view without a reload. */}
-        <div className="hero" data-copy={JSON.stringify(COPY)}>
+        {/* app.js swaps the heading and tagline when the List / Calendar / Map switch changes the view without a reload. */}
+        <div className={`hero${view === "list" ? " hero--home" : ""}`} data-copy={JSON.stringify(COPY)}>
           <div className="wrap hero-inner">
             <h1 className="hero-title">{COPY[view].h1[0]}<em>{COPY[view].h1[1]}</em></h1>
             <p className="tagline">{COPY[view].tagline}</p>
+            {view === "list" ? (
+              <>
+                {/* Works without JavaScript too: the page reads these from the address. */}
+                <form className="finder" action="/" method="get" role="search" aria-label="Find camps">
+                  <label className="finder-field">
+                    <span>Where</span>
+                    <select name="country" defaultValue="">
+                      <option value="">Any country</option>
+                      {countries.map((g) => <option value={g.slug} key={g.slug}>{g.name} ({g.count})</option>)}
+                    </select>
+                  </label>
+                  <label className="finder-field">
+                    <span>When</span>
+                    <select name="when" defaultValue="">{WHEN.map(([v, l]) => <option value={v} key={v}>{l}</option>)}</select>
+                  </label>
+                  <label className="finder-field">
+                    <span>Who</span>
+                    <select name="who" defaultValue="">{WHO.map(([v, l]) => <option value={v} key={v}>{l}</option>)}</select>
+                  </label>
+                  <button type="submit" className="finder-go">Find camps</button>
+                </form>
+                <nav className="hero-countries" aria-label="Popular countries">
+                  <ul>
+                    {countries.slice(0, 5).map((g) => (
+                      <li key={g.slug}><a href={countryHref(g.name)}><Flag country={g.name} />{g.name}<span>{g.count}</span></a></li>
+                    ))}
+                    <li><a href="/countries">All countries <span aria-hidden="true">→</span></a></li>
+                  </ul>
+                </nav>
+              </>
+            ) : null}
             <p className="updated" id="updated">{updated}</p>
-            <ul className="kpis" id="kpis" aria-label="At a glance">
-              <li className="kpi"><span className="kpi-num">{camps.length}</span><span className="kpi-label">camps listed</span></li>
-              <li className="kpi"><span className="kpi-num">{thisMonth}</span><span className="kpi-label">on this month</span></li>
-              <li className="kpi"><span className="kpi-num">{countries}</span><span className="kpi-label">countries</span></li>
-            </ul>
           </div>
           <span className="hero-ball" aria-hidden="true" />
         </div>
@@ -75,33 +116,72 @@ export async function Home({ view }: { view: View }) {
                 <button type="button" data-view={v} aria-pressed={v === view} key={v}>{v[0]!.toUpperCase() + v.slice(1)}</button>
               ))}
             </div>
-            <button type="button" className="style-toggle" id="style-toggle" />
           </div>
-          <div className="filters" id="filters" />
+          {/* phones: quick filters in one scrolling row, the full set in a bottom sheet */}
+          <div className="quick" id="quick" role="group" aria-label="Quick filters">
+            <button type="button" className="quick-open" data-sheet-open="1"><FilterIcon /><span>Filters</span></button>
+          </div>
         </div>
       </div>
 
       <main id="results" tabIndex={-1} data-view={view}>
         <div className="wrap">
           {view !== "list" ? <Breadcrumbs items={[{ name: "Camps", path: "/" }, { name: COPY[view].name, path: COPY[view].path }]} /> : null}
-          {/* app.js hides this on the list view and renames the last step */}
-          <div className="results-head">
-            <h2 id="heading" aria-live="polite">All upcoming camps</h2>
-            <p className="results-sub" id="subheading">{camps.length} upcoming table tennis camps in {countries} countries</p>
+          {view === "list" ? <StartingSoon camps={camps} today={t} /> : null}
+          <div className="browse">
+            <aside className="filter-panel" aria-label="Filters">
+              <h2 className="panel-title">Filter camps</h2>
+              <div className="panel-body" />
+            </aside>
+            <div className="browse-main">
+              <div className="results-head">
+                <div>
+                  <h2 id="heading" aria-live="polite" tabIndex={-1}>All upcoming camps</h2>
+                  <p className="results-sub" id="subheading">{camps.length} upcoming table tennis camps in {countries.length} countries</p>
+                </div>
+                <label className="sort" hidden={view !== "list"}>
+                  <span>Sort</span>
+                  <select id="sort" defaultValue="soon">
+                    <option value="soon">Soonest first</option>
+                    <option value="short">Shortest first</option>
+                    <option value="long">Longest first</option>
+                  </select>
+                </label>
+              </div>
+              {/* Only the list page sends the full list as HTML; the calendar and map draw from the data below. */}
+              <section id="view-list" hidden={view !== "list"}>{view === "list" ? <CampList camps={camps} today={t} /> : null}</section>
+              <section id="view-calendar" hidden={view !== "calendar"} />
+              <section id="view-map" hidden={view !== "map"}>
+                <div id="map" role="region" aria-label="Map of camp venues" />
+                <p className="map-note" id="map-note" />
+              </section>
+              <div id="support-slot" />
+            </div>
           </div>
-          {/* Only the list page sends the full list as HTML; the calendar and map draw from the data below. */}
-          <section id="view-list" hidden={view !== "list"}>{view === "list" ? <CampList camps={camps} today={t} /> : null}</section>
-          <section id="view-calendar" hidden={view !== "calendar"} />
-          <section id="view-map" hidden={view !== "map"}>
-            <div id="map" role="region" aria-label="Map of camp venues" />
-            <p className="map-note" id="map-note" />
-          </section>
-          <div id="support-slot" />
         </div>
       </main>
 
+      {/* phones: once the quick filters scroll away, a floating button opens the same sheet */}
+      <button type="button" className="fab-filters" id="fab-filters" data-sheet-open="1" aria-haspopup="dialog" hidden>
+        <FilterIcon /><span>Filters</span>
+      </button>
+
+      <dialog className="sheet" id="filter-sheet" aria-labelledby="sheet-h">
+        <div className="sheet-head">
+          <h2 id="sheet-h">Filters</h2>
+          <button type="button" className="icon-btn" data-sheet-close="1" aria-label="Close filters">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <div className="panel-body" />
+        <div className="sheet-foot">
+          <button type="button" className="btn" data-reset="1">Clear all</button>
+          <button type="button" className="btn primary" data-sheet-close="1" id="sheet-show">Show camps</button>
+        </div>
+      </dialog>
+
       <SiteFooter />
-      <DataBlob data={{ events: feed }} />
+      <DataBlob data={{ events }} />
       <LegacyScripts src={[LEAFLET, LEAFLET_CLUSTER, "/js/common.js", "/js/app.js"]} />
     </>
   );

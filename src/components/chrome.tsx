@@ -1,3 +1,4 @@
+import { NavMenu } from "@/components/nav-menu";
 import { getUpcomingCamps } from "@/lib/data";
 import { MIN_INDEX, TYPES, countryHref, groupBy, organiserHref } from "@/lib/landing";
 import { breadcrumbJsonLd } from "@/lib/seo";
@@ -51,13 +52,7 @@ export function SiteNav({ active }: { active: NavKey }) {
     <nav className="topbar" aria-label="Main">
       <div className="wrap topbar-inner">
         <a className="brand" href="/"><span className="brand-ball" aria-hidden="true" /><span className="brand-name">Table Tennis Camps</span></a>
-        <ul className="menu">
-          {NAV.map((n) => (
-            <li key={n.key}>
-              <a href={n.href} data-nav={n.key} aria-current={active === n.key ? "page" : undefined}>{n.label}</a>
-            </li>
-          ))}
-        </ul>
+        <NavMenu items={NAV} active={active} />
         <a className="topbar-support" href={KOFI_URL} target="_blank" rel="noopener" aria-label="Support Table Tennis Camps on Ko-fi">
           <CupIcon /><span>Support</span>
         </a>
