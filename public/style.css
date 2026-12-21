@@ -452,6 +452,16 @@ a.org-btn { text-decoration: none; }
 
 /* ---------- camp details page ---------- */
 .back-link { margin: 0 0 14px; font-weight: 600; }
+
+/* ---------- breadcrumbs ---------- */
+.crumbs { margin: 0 0 14px; font-size: .92rem; color: var(--muted); }
+.crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 0; }
+.crumbs li { display: inline-flex; align-items: center; min-width: 0; }
+.crumbs li + li::before { content: "›"; margin: 0 .5em; color: var(--muted); }
+.crumbs a { color: var(--link); font-weight: 600; text-decoration: none; padding: 4px 0; }
+.crumbs a:hover, .crumbs a:focus-visible { text-decoration: underline; }
+.crumbs [aria-current] { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 32ch; }
+#results > .wrap > .crumbs { margin-top: 18px; }
 .detail {
   background: var(--card); border: 1px solid var(--rule); border-top: 6px solid var(--c);
   border-radius: var(--radius); padding: 24px 26px 28px; min-width: 0;

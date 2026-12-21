@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Flag, catClass } from "@/components/camp-list";
 import {
-  CalIcon, JsonLd, LEAFLET, OrgIcon, OutIcon, PinIcon, ShareBox, ShareIcon, SiteFooter, SiteNav, SupportBox,
+  Breadcrumbs, CalIcon, JsonLd, LEAFLET, OrgIcon, OutIcon, PinIcon, ShareBox, ShareIcon, SiteFooter, SiteNav, SupportBox,
 } from "@/components/chrome";
 import { LegacyScripts } from "@/components/legacy-scripts";
 import { type Camp, getCampBySlug, getUpcomingCamps, isUpcoming, today } from "@/lib/data";
 import {
-  breadcrumbJsonLd, campDescription, campHref, campJsonLd, clip, days, gcalLink, hostOf, longDate, mapsLink, placeText,
-  shortDate, whenText, withUtm,
+  campDescription, campHref, campJsonLd, campTitle, days, gcalLink, hostOf, longDate, mapsLink, placeText,
+  slug, whenText, withUtm,
 } from "@/lib/seo";
 import { OG_BASE, OG_IMAGE, abs } from "@/lib/site";
 
@@ -24,8 +24,7 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await getCampBySlug((await params).slug);
   if (!c) return { title: "Camp not found", robots: { index: false } };
-  const where = [c.city || c.area, c.country].filter(Boolean)[0];
-  const title = clip(`${c.title}${where && !c.title.includes(where) ? `, ${where}` : ""} · ${shortDate(c.start)}`, 70);
+  const title = { absolute: campTitle(c) };
   const description = campDescription(c);
   return {
     title,
@@ -73,13 +72,19 @@ export default async function CampPage({ params }: Props) {
 
   return (
     <>
-      <JsonLd data={[campJsonLd(c, url), breadcrumbJsonLd([{ name: "Camps", path: "/" }, { name: c.title, path: campHref(c) }])]} />
+      <JsonLd data={campJsonLd(c, url)} />
       <a className="skip-link" href="#content">Skip to the camp</a>
       <header className="site-header"><SiteNav active={null} /></header>
 
       <main id="content" tabIndex={-1}>
         <div className="wrap">
-          <p className="back-link"><a href="/">← All camps</a></p>
+          <Breadcrumbs
+            items={[
+              { name: "Camps", path: "/" },
+              ...(c.country ? [{ name: c.country, path: `/?country=${slug(c.country)}` }] : []),
+              { name: c.title, path: campHref(c) },
+            ]}
+          />
           <article className={`detail ${catClass(c)}`}>
             {!upcoming ? (
               <div className="ended-banner" role="note">

@@ -1,3 +1,4 @@
+import { breadcrumbJsonLd } from "@/lib/seo";
 import { KOFI_URL, safeJson } from "@/lib/site";
 
 type Svg = { className?: string };
@@ -122,6 +123,26 @@ export function JsonLd({ data }: { data: unknown }) {
 }
 
 /** Data for the browser scripts, as an inert JSON block (read by LegacyScripts). */
+export type Crumb = { name: string; path: string };
+
+/** Visible breadcrumb trail plus its BreadcrumbList markup. The last item is the current page. */
+export function Breadcrumbs({ items }: { items: Crumb[] }) {
+  return (
+    <>
+      <JsonLd data={breadcrumbJsonLd(items)} />
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <ol>
+          {items.map((it, i) => (
+            <li key={it.path}>
+              {i < items.length - 1 ? <a href={it.path}>{it.name}</a> : <span aria-current="page">{it.name}</span>}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </>
+  );
+}
+
 export function DataBlob({ data }: { data: unknown }) {
   return <script id="ttc-data" type="application/json" dangerouslySetInnerHTML={{ __html: safeJson(data) }} />;
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { SiteFooter, SiteNav } from "@/components/chrome";
+import { Breadcrumbs, JsonLd, SiteFooter, SiteNav } from "@/components/chrome";
 import { LegacyScripts } from "@/components/legacy-scripts";
 import { getPage } from "@/lib/data";
-import { OG_BASE, OG_IMAGE } from "@/lib/site";
+import { OG_BASE, OG_IMAGE, SITE_URL, abs } from "@/lib/site";
 
 export const revalidate = 900;
 
@@ -33,6 +33,8 @@ export default async function About() {
       </header>
       <main id="content" tabIndex={-1}>
         <div className="wrap prose">
+          <Breadcrumbs items={[{ name: "Camps", path: "/" }, { name: "About", path: "/about" }]} />
+          <JsonLd data={{ "@context": "https://schema.org", "@type": "AboutPage", name: page?.title ?? "About Table Tennis Camps", url: abs("/about"), isPartOf: { "@id": `${SITE_URL}/#website` } }} />
           <h1>{page?.title ?? "About Table Tennis Camps"}</h1>
           {/* The body is edited in Directus (ttc_pages) by the site owner. */}
           <div dangerouslySetInnerHTML={{ __html: page?.body ?? "" }} />
