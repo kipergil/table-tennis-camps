@@ -9,6 +9,13 @@ const nextConfig: NextConfig = {
       { source: "/index.html", destination: "/", permanent: true },
       { source: "/about.html", destination: "/about", permanent: true },
       { source: "/data/events.js", destination: "/data/events.json", permanent: true },
+      // The old vercel.app address moved to the own domain. Permanent, path and query kept.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "table-tennis-camps.vercel.app" }],
+        destination: "https://www.tabletenniscamps.com/:path*",
+        permanent: true,
+      },
     ];
   },
 };

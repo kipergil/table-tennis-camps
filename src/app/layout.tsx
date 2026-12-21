@@ -52,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           src="https://cloud.umami.is/script.js"
           strategy="afterInteractive"
           data-website-id="9fd03eaf-cace-4bbd-99d0-8999f22d6304"
-          data-domains="table-tennis-camps.vercel.app"
+          data-domains="www.tabletenniscamps.com,tabletenniscamps.com"
         />
       </body>
     </html>

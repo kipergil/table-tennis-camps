@@ -1,4 +1,4 @@
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://table-tennis-camps.vercel.app").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tabletenniscamps.com").replace(/\/$/, "");
 export const SITE_NAME = "Table Tennis Camps";
 export const SITE_TAGLINE = "Every upcoming table tennis camp, in one place. Refreshed every Friday.";
 export const KOFI_URL = "https://ko-fi.com/kipergil";
