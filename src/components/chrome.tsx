@@ -1,5 +1,5 @@
 import { NavMenu } from "@/components/nav-menu";
-import { getUpcomingCamps } from "@/lib/data";
+import { getGuides, getUpcomingCamps } from "@/lib/data";
 import { MIN_INDEX, TYPES, countryHref, groupBy, organiserHref } from "@/lib/landing";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { KOFI_URL, safeJson } from "@/lib/site";
@@ -63,7 +63,7 @@ export function SiteNav({ active }: { active: NavKey }) {
 
 /** Footer: link lists to the country, type and organiser pages (internal links for visitors and search engines). */
 export async function SiteFooter({ children }: { children?: React.ReactNode }) {
-  const camps = await getUpcomingCamps();
+  const [camps, guides] = await Promise.all([getUpcomingCamps(), getGuides()]);
   const countries = groupBy(camps, (c) => c.country).filter((g) => g.count >= MIN_INDEX);
   const organisers = groupBy(camps, (c) => c.organiser).filter((g) => g.count >= MIN_INDEX);
   return (
@@ -81,6 +81,15 @@ export async function SiteFooter({ children }: { children?: React.ReactNode }) {
           <div>
             <h2>By organiser</h2>
             <ul>{organisers.map((g) => <li key={g.slug}><a href={organiserHref(g.name)}>{g.name}</a></li>)}<li><a href="/organisers">All organisers</a></li></ul>
+          </div>
+          <div>
+            <h2>{guides.length ? "Guides and more" : "More"}</h2>
+            <ul>
+              {guides.slice(0, 5).map((g) => <li key={g.slug}><a href={`/guides/${g.slug}`}>{g.title}</a></li>)}
+              {guides.length ? <li><a href="/guides">All guides</a></li> : null}
+              <li><a href="/list-your-camp">List your camp for free</a></li>
+              <li><a href="/about">About the site</a></li>
+            </ul>
           </div>
         </nav>
         <p>

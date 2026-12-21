@@ -216,7 +216,7 @@ const COLLECTIONS: CollectionDef[] = [
   },
   {
     collection: "ttc_pages",
-    note: "Editable site pages (About). The body is HTML.",
+    note: "Editable site pages (About) and guide articles. The body is HTML. Guides go live when set to published.",
     icon: "article",
     archive: { field: "status", value: "draft", unarchive: "published" },
     template: "{{title}}",
@@ -224,9 +224,43 @@ const COLLECTIONS: CollectionDef[] = [
       stringPk("slug", "URL path, e.g. about"),
       field("status", "string", { required: true, default: "published", choices: choices("published", "draft"), width: "half" }),
       field("title", "string", { required: true, width: "half" }),
+      field("kind", "string", { default: "page", choices: choices("page", "guide"), width: "half", note: "page: a fixed page such as About. guide: listed under /guides" }),
+      field("published_on", "date", { width: "half", note: "Guides: the date shown on the article" }),
       field("description", "text", { note: "Meta description for search results (about 150 characters)" }),
       { ...field("body", "text"), meta: { interface: "input-rich-text-html", note: "Page content" } },
+      field("related", "json", {
+        note: 'Guides: which upcoming camps to list under the article, e.g. {"countries":["Germany"],"categories":["Holiday camp"],"from":"2027-06-01","to":"2027-08-31","who":"kids"}',
+      }),
       updatedAt(),
+    ],
+  },
+  {
+    collection: "ttc_submissions",
+    note: "Camps sent in through the site's \"List your camp\" form. Check each one against its public page, then set approved or rejected; the Friday refresh adds approved camps.",
+    icon: "inbox",
+    archive: { field: "status", value: "rejected", unarchive: "pending" },
+    template: "{{camp_title}} ({{organiser}})",
+    fields: [
+      intPk(),
+      field("status", "string", { required: true, default: "pending", choices: choices("pending", "approved", "added", "rejected"), width: "half",
+        note: "pending: new. approved: checked, the Friday refresh will add it. added: now a listed camp. rejected: not listed" }),
+      field("date_created", "timestamp", { special: ["date-created"], readonly: true, width: "half" }),
+      field("camp_title", "string", { required: true }),
+      field("organiser", "string", { required: true, width: "half" }),
+      field("url", "string", { required: true, width: "half", note: "The public page with the camp's details and booking" }),
+      field("start", "date", { width: "half" }),
+      field("end", "date", { width: "half" }),
+      field("city", "string", { width: "half" }),
+      field("country", "string", { width: "half" }),
+      field("venue", "string" ),
+      field("ages", "string", { width: "half" }),
+      field("level", "string", { width: "half" }),
+      field("price", "string", { width: "half" }),
+      field("residential", "boolean", { width: "half", default: false }),
+      field("notes", "text", { note: "Anything else the organiser told us" }),
+      field("contact_name", "string", { width: "half" }),
+      field("contact_email", "string", { required: true, width: "half", note: "Only for questions about this camp. Never shown on the site" }),
+      field("review_note", "text", { note: "Your note: why it was rejected, or what was checked" }),
     ],
   },
   {
@@ -290,7 +324,7 @@ interface Account {
   name: string;
   email: string;
   icon: string;
-  perms: { collection: string; action: "create" | "read" | "update" | "delete" }[];
+  perms: { collection: string; action: "create" | "read" | "update" | "delete"; fields?: string[]; presets?: Record<string, unknown> }[];
   tokenKey: string;
 }
 const ACCOUNTS: Account[] = [
@@ -299,7 +333,14 @@ const ACCOUNTS: Account[] = [
     email: "site@table-tennis-camps.dev",
     icon: "public",
     tokenKey: "SITE_TOKEN",
-    perms: SITE_READ.map((collection) => ({ collection, action: "read" as const })),
+    perms: [
+      ...SITE_READ.map((collection) => ({ collection, action: "read" as const })),
+      // the "List your camp" form: the site may only add new submissions, always as pending, and can't read them back
+      {
+        collection: "ttc_submissions", action: "create" as const, presets: { status: "pending" },
+        fields: ["camp_title", "organiser", "url", "start", "end", "city", "country", "venue", "ages", "level", "price", "residential", "notes", "contact_name", "contact_email"],
+      },
+    ],
   },
   {
     name: "TT Camps Service",
@@ -331,7 +372,8 @@ async function ensureAccounts(tokenFile?: string) {
     const haveKeys = new Set(have.map(key));
     for (const p of acc.perms) {
       if (haveKeys.has(key(p))) continue;
-      await directus.request(createPermission({ policy: policy.id, collection: p.collection, action: p.action, fields: ["*"], permissions: {}, validation: {} } as never));
+      await directus.request(createPermission({ policy: policy.id, collection: p.collection, action: p.action, fields: p.fields ?? ["*"], permissions: {}, validation: {}, presets: p.presets ?? null } as never));
+      console.log(`  + ${acc.name}: ${p.action} ${p.collection}`);
     }
     let [role] = await directus.request(readRoles({ filter: { name: { _eq: acc.name } }, fields: ["id"] }));
     if (!role) {

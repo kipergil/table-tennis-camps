@@ -17,7 +17,8 @@ changes within 15 minutes, with no deploy.
 | `ttc_exclusions` | you, via `ttc_data.py` | IDs or URLs of scraped false matches to hide |
 | `ttc_geocache` | `update_events.py` | Verified coordinates |
 | `ttc_settings` | `update_events.py` | Last update time and count |
-| `ttc_pages` | by hand in Directus | The About page text |
+| `ttc_pages` | by hand in Directus | The About page text, and guide articles (`kind` = guide). A guide goes live only when the owner sets it to `published`; never publish one yourself. |
+| `ttc_submissions` | the "List your camp" form; the owner reviews | Camps organisers sent in. They arrive as `pending`. The owner sets them to `approved` or `rejected`; you only handle `approved` ones (step 3a). |
 
 Credentials: in the Claude cloud environment the Directus credential is injected
 by the network proxy, so no token is needed. Anywhere else, set `DIRECTUS_TOKEN`
@@ -125,6 +126,32 @@ Manual source groups to check every week (sites that can't be scraped reliably):
    `table tennis training camp <year>`, `Tischtennis Camp <year>`,
    `stage tennis de table <year>` and `bordtennisläger <year>`.
 
+### 3a. Camps sent through the form
+
+Only camps the owner has set to `approved` are handled here. Leave `pending` ones
+alone: the owner reviews them first.
+
+```bash
+python3 scripts/ttc_data.py export submissions
+```
+
+For each approved submission:
+
+- Open its `url` and check it against the rules above, exactly as for any other
+  camp. The form is a lead, not a source: take every detail from the organiser's
+  page, not from the submission. If the page doesn't confirm it (no dates with
+  year, not open to the public, not a camp), don't list it.
+- If it qualifies, add it to the curated camps below with that page as its `url`
+  and an id like `cur-<organiser>-<short-name>-<yyyy>`, then mark it:
+  `python3 scripts/ttc_data.py mark <id> added "cur-..."`.
+- If it doesn't, mark it `rejected` with a short reason:
+  `python3 scripts/ttc_data.py mark <id> rejected "no dates on the page"`.
+- If it is already listed, mark it `added` with the existing camp's id.
+
+Never copy the submitter's name or email anywhere; the export leaves them out.
+
+### 3b. Add or update curated camps
+
 Export the curated camps, edit the file, then import it:
 
 ```bash
@@ -190,4 +217,6 @@ week's. The live count catches up within 15 minutes.
 ## 6. Report
 
 There is nothing to commit or push. End with a short report: camps added, updated
-and archived, the published count, and any source that failed or needs a look.
+and archived, submissions added or rejected, how many submissions are still
+`pending` for the owner, the published count, and any source that failed or needs
+a look.
