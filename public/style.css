@@ -960,25 +960,32 @@ html.sheet-open { overflow: hidden; }
 @media (max-width: 520px) { .submit-form { grid-template-columns: 1fr; } .submit-card { padding: 16px; } }
 
 /* ---------- More tools page ---------- */
-.tool-group { margin: 30px 0 0; }
-.tool-group h2 { margin: 0; font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
-.tool-group h2::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; }
-.tool-group-intro { margin: 4px 0 12px; color: var(--muted); }
-.tool-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.tool { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 16px; align-items: start; padding: 16px 0 16px 14px; border-bottom: 1px solid var(--rule); border-left: 4px solid var(--c); }
-.tool-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; color: color-mix(in srgb, var(--c) 75%, var(--ink)); background: color-mix(in srgb, var(--c) var(--tint), var(--card)); }
-.tool-body h3 { margin: 0; font-size: 1.12rem; }
-.tool-body h3 a { color: var(--ink); text-decoration: none; }
-.tool-body h3 a:hover { text-decoration: underline; }
-.tool-who { margin: 2px 0 6px; font-size: .9rem; font-weight: 600; color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
-.tool-body p:last-child { margin: 0; line-height: 1.55; max-width: 40rem; }
-.tool-open { align-self: center; white-space: nowrap; }
-.tool-hub { display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap; margin: 36px 0 8px; padding: 20px 22px; border-radius: var(--radius); background: var(--table); color: #fff; }
-.tool-hub h2 { margin: 0 0 4px; font-size: 1.2rem; }
-.tool-hub p { margin: 0; max-width: 40rem; opacity: .92; }
-.tool-hub > div { flex: 1 1 20rem; }
-.tool-hub .btn.primary { margin-left: 0; background: #fff; border-color: #fff; color: var(--table-deep); }
-@media (max-width: 560px) {
-  .tool { grid-template-columns: auto 1fr; }
-  .tool-open { grid-column: 2; justify-self: start; }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; margin: 8px 0 28px; }
+.tool-card { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.tool-shot { display: block; aspect-ratio: 640 / 430; background: color-mix(in srgb, var(--rule) 40%, var(--card)); border-bottom: 1px solid var(--rule); }
+.tool-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tool-body { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 6px; flex: 1; }
+.tool-body h2 { margin: 0; font-size: 1.15rem; }
+.tool-body p { margin: 0; line-height: 1.55; }
+.tool-tag { align-self: flex-start; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; color: var(--table-deep); background: color-mix(in srgb, var(--table) 14%, var(--card)); }
+.tool-tag.accent { color: #7a3300; background: color-mix(in srgb, var(--primary) 22%, var(--card)); }
+.tool-foot { display: flex; align-items: center; gap: 12px; padding: 12px 18px 16px; }
+.tool-host { flex: 1; min-width: 0; font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-foot .btn { gap: 6px; }
+@media (min-width: 760px) {
+  .tool-featured { grid-column: span 2; display: grid; grid-template-columns: 1.1fr 1fr; grid-template-rows: 1fr auto; }
+  .tool-featured .tool-shot { grid-row: 1 / span 2; aspect-ratio: auto; border-bottom: 0; border-right: 1px solid var(--rule); }
+  .tool-featured .tool-shot img { object-fit: contain; }
+  .tool-featured .tool-body { justify-content: center; padding-top: 22px; }
+  .tool-featured .tool-body h2 { font-size: 1.5rem; }
 }
+.tools-more { margin: 8px 0 12px; padding: 22px 0 0; border-top: 1px solid var(--rule); }
+.tools-more h2 { margin: 0 0 4px; font-size: 1.25rem; }
+.tools-more p { margin: 0 0 12px; color: var(--muted); }
+.tools-more .btn { gap: 6px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tool-tag { color: var(--link); background: color-mix(in srgb, var(--link) 16%, var(--card)); }
+  :root:not([data-theme="light"]) .tool-tag.accent { color: #ffb27a; background: color-mix(in srgb, #ff8a3d 18%, var(--card)); }
+}
+:root[data-theme="dark"] .tool-tag { color: var(--link); background: color-mix(in srgb, var(--link) 16%, var(--card)); }
+:root[data-theme="dark"] .tool-tag.accent { color: #ffb27a; background: color-mix(in srgb, #ff8a3d 18%, var(--card)); }
