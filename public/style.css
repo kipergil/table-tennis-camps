@@ -958,3 +958,27 @@ html.sheet-open { overflow: hidden; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 @media (max-width: 900px) { .submit-layout { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .submit-form { grid-template-columns: 1fr; } .submit-card { padding: 16px; } }
+
+/* ---------- More tools page ---------- */
+.tool-group { margin: 30px 0 0; }
+.tool-group h2 { margin: 0; font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
+.tool-group h2::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; }
+.tool-group-intro { margin: 4px 0 12px; color: var(--muted); }
+.tool-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.tool { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 16px; align-items: start; padding: 16px 0 16px 14px; border-bottom: 1px solid var(--rule); border-left: 4px solid var(--c); }
+.tool-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; color: color-mix(in srgb, var(--c) 75%, var(--ink)); background: color-mix(in srgb, var(--c) var(--tint), var(--card)); }
+.tool-body h3 { margin: 0; font-size: 1.12rem; }
+.tool-body h3 a { color: var(--ink); text-decoration: none; }
+.tool-body h3 a:hover { text-decoration: underline; }
+.tool-who { margin: 2px 0 6px; font-size: .9rem; font-weight: 600; color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
+.tool-body p:last-child { margin: 0; line-height: 1.55; max-width: 40rem; }
+.tool-open { align-self: center; white-space: nowrap; }
+.tool-hub { display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap; margin: 36px 0 8px; padding: 20px 22px; border-radius: var(--radius); background: var(--table); color: #fff; }
+.tool-hub h2 { margin: 0 0 4px; font-size: 1.2rem; }
+.tool-hub p { margin: 0; max-width: 40rem; opacity: .92; }
+.tool-hub > div { flex: 1 1 20rem; }
+.tool-hub .btn.primary { margin-left: 0; background: #fff; border-color: #fff; color: var(--table-deep); }
+@media (max-width: 560px) {
+  .tool { grid-template-columns: auto 1fr; }
+  .tool-open { grid-column: 2; justify-self: start; }
+}
