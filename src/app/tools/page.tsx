@@ -8,7 +8,7 @@ export const dynamic = "force-static";
 const TITLE = "More free table tennis tools";
 const DESCRIPTION = "Free table tennis tools from the maker of Table Tennis Camps: umpire study cards, a scoreboard, a tournament desk, a scorecard reader, gear comparison and more.";
 
-type Icon = "cards" | "board" | "bracket" | "camera" | "scan" | "bat" | "star" | "map";
+type Icon = "cards" | "board" | "bracket" | "scan" | "bat" | "star" | "map";
 interface Tool { name: string; url: string; text: string; who: string; icon: Icon }
 
 const GROUPS: { title: string; intro: string; tone: number; tools: Tool[] }[] = [
@@ -21,8 +21,6 @@ const GROUPS: { title: string; intro: string; tone: number; tools: Tool[] }[] = 
         text: "Flashcards, exam-style tests and a doubles serving-order trainer, built on the ITTF Laws. Every card cites its clause." },
       { name: "TT Scoreboard", url: "https://table-tennis-scoreboard-zeta.vercel.app", icon: "board", who: "Umpires and clubs",
         text: "A digital umpire scoreboard for your phone: scoring, service order, timers, cards and match history. Works offline." },
-      { name: "RallyTrack", url: "https://table-tennis-rally-track.vercel.app", icon: "camera", who: "Players and coaches",
-        text: "Point one phone camera at the table and get rallies, shots per player, estimated speeds and landing spots. A working prototype; video stays on your device." },
     ],
   },
   {
@@ -65,7 +63,6 @@ function ToolIcon({ name }: { name: Icon }) {
   const paths: Record<Icon, React.ReactNode> = {
     cards: <><rect x="4" y="6" width="12" height="15" rx="2" {...p} /><path d="M8 3h10a2 2 0 0 1 2 2v13" {...p} /><path d="M7 11h6M7 15h4" {...p} /></>,
     board: <><rect x="3" y="5" width="18" height="14" rx="2" {...p} /><path d="M12 5v14M7 10v4M17 10v4" {...p} /></>,
-    camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" {...p} /><circle cx="12" cy="13" r="3.5" {...p} /></>,
     bracket: <><path d="M3 5h5v6h5M3 17h5v-6M13 11h3v-4h5M16 11v4h5" {...p} /></>,
     scan: <><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3" {...p} /><path d="M8 10h8M8 14h5" {...p} /></>,
     bat: <><circle cx="10" cy="10" r="6" {...p} /><path d="M14.5 14.5 20 20" {...p} /><circle cx="18.5" cy="5.5" r="1.6" {...p} /></>,
