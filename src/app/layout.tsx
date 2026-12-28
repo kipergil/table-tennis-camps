@@ -54,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           data-website-id="52d8a173-784d-4e02-8e1a-646a4b5d1ab1"
           data-domains="www.tabletenniscamps.com,tabletenniscamps.com"
         />
+        <Script src="/js/track.js" strategy="afterInteractive" />
       </body>
     </html>
   );
