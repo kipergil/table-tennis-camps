@@ -50,9 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           data-app="Table Tennis Camps"
         />
         <Script
-          src="https://cloud.umami.is/script.js"
+          src="https://umami-kips-u25134.vm.elestio.app/script.js"
           strategy="afterInteractive"
-          data-website-id="9fd03eaf-cace-4bbd-99d0-8999f22d6304"
+          data-website-id="52d8a173-784d-4e02-8e1a-646a4b5d1ab1"
           data-domains="www.tabletenniscamps.com,tabletenniscamps.com"
         />
         <Analytics />
