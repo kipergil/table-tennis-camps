@@ -88,6 +88,7 @@ export async function SiteFooter({ children }: { children?: React.ReactNode }) {
               {guides.slice(0, 5).map((g) => <li key={g.slug}><a href={`/guides/${g.slug}`}>{g.title}</a></li>)}
               {guides.length ? <li><a href="/guides">All guides</a></li> : null}
               <li><a href="/list-your-camp">List your camp for free</a></li>
+              <li><a href="/advertise">Promote your camps</a></li>
               <li><a href="/tools">More free table tennis tools</a></li>
               <li><a href="/about">About the site</a></li>
             </ul>

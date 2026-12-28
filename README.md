@@ -43,6 +43,8 @@ Two scoped accounts, created by `scripts/directus/apply-schema.ts`:
 - **TT Camps Service**: read and write on all `ttc_*` collections (no delete on
   `ttc_camps`). For running the scripts outside the Claude cloud environment.
 
+Sponsorship leads, email templates and the outreach flows are described in [scripts/directus/outreach/README.md](scripts/directus/outreach/README.md); the formats themselves are on the `/advertise` page.
+
 To recreate or extend the schema (idempotent; needs an admin token):
 
 ```bash
