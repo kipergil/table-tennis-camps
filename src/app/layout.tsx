@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Analytics } from "@vercel/analytics/next";
 import { OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -55,7 +54,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           data-website-id="52d8a173-784d-4e02-8e1a-646a4b5d1ab1"
           data-domains="www.tabletenniscamps.com,tabletenniscamps.com"
         />
-        <Analytics />
       </body>
     </html>
   );
