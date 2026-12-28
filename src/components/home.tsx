@@ -143,6 +143,7 @@ export async function Home({ view }: { view: View }) {
                   <span>Sort</span>
                   <select id="sort" defaultValue="soon">
                     <option value="soon">Soonest first</option>
+                    <option value="new">Recently added</option>
                     <option value="short">Shortest first</option>
                     <option value="long">Longest first</option>
                   </select>
