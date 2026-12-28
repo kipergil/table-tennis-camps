@@ -22,11 +22,13 @@ import {
   createPermission,
   createPolicy,
   createRole,
+  createRelation,
   createUser,
   readCollections,
   readFieldsByCollection,
   readPermissions,
   readPolicies,
+  readRelations,
   readRoles,
   readUsers,
   rest,
@@ -282,6 +284,83 @@ const COLLECTIONS: CollectionDef[] = [
     ],
   },
   {
+    collection: "ttc_leads",
+    note: "Sponsorship leads: camp organisers to contact about featured listings and other formats (see /advertise). Contacts come only from the organiser's own public pages (source_url), or from the site's enquiry form. Use the flow \"Draft outreach email\" to fill a template for selected leads, send it from your own inbox, then run \"Mark outreach sent\".",
+    icon: "campaign",
+    archive: { field: "status", value: "lost", unarchive: "new" },
+    sort: "priority",
+    template: "{{organiser}} · {{status}}",
+    fields: [
+      intPk(),
+      field("status", "string", { required: true, default: "new", width: "half",
+        choices: choices("new", "researching", "ready", "drafted", "contacted", "follow_up", "replied", "interested", "won", "lost", "do_not_contact"),
+        note: "new → ready (contact found) → drafted → contacted → follow_up / replied → interested → won or lost. do_not_contact: never email again" }),
+      field("priority", "integer", { width: "half", default: 3, note: "1 = contact first … 5 = later" }),
+      field("organiser", "string", { required: true, width: "half", note: "As named on the site" }),
+      field("organiser_slug", "string", { width: "half", note: "Their page on the site: /organisers/<slug>" }),
+      field("website", "string", { width: "half" }),
+      field("country", "string", { width: "half" }),
+      field("city", "string", { width: "half" }),
+      field("language", "string", { width: "half", default: "en", choices: choices("en", "de", "es", "da", "sv", "hu", "fr"), note: "Language to write in" }),
+      field("contact_name", "string", { width: "half", note: "Only a name the organiser publishes as a contact" }),
+      field("contact_role", "string", { width: "half" }),
+      field("email", "string", { width: "half", note: "Business address published on their own site" }),
+      field("phone", "string", { width: "half" }),
+      field("contact_page_url", "string", { width: "half", note: "Their contact form, if there's no email" }),
+      field("source_url", "string", { width: "half", note: "Page the contact details were taken from" }),
+      field("source", "string", { width: "half", default: "site_organiser", choices: choices("site_organiser", "enquiry_form", "manual") }),
+      field("camps_listed", "integer", { width: "half", note: "Upcoming camps on the site when the lead was made" }),
+      field("camp_example", "string", { width: "half", note: "One upcoming camp's title, for the email" }),
+      field("camp_example_url", "string", { width: "half", note: "Its page on the site" }),
+      field("interest", "json", { tags: true, note: "Formats they asked about or that suit them (featured, spotlight, takeover, instagram, offer, verified, enquiries…)" }),
+      field("message", "text", { note: "What they wrote in the enquiry form" }),
+      field("notes", "text", { note: "Your notes" }),
+      field("last_contacted_at", "timestamp", { width: "half" }),
+      field("next_follow_up", "date", { width: "half" }),
+      field("email_subject_draft", "string", { note: "Filled by the \"Draft outreach email\" flow" }),
+      field("email_body_draft", "text", { note: "Filled by the flow. Copy it, or use the mailto link" }),
+      field("mailto_link", "text", { note: "Opens the draft in your own email app" }),
+      field("last_template", "string", { width: "half" }),
+      field("date_created", "timestamp", { special: ["date-created"], readonly: true, width: "half" }),
+      updatedAt(),
+      { field: "activity", type: "alias", meta: { special: ["o2m"], interface: "list-o2m", options: { template: "{{type}} · {{date_created}} · {{subject}}", enableCreate: true, enableSelect: false }, note: "History: drafts, sends, replies, notes", width: "full" } },
+    ],
+  },
+  {
+    collection: "ttc_email_templates",
+    note: "Outreach email templates for ttc_leads. Placeholders in single braces: {contact_name} {greeting} {organiser} {camps_listed} {camp_example} {camp_example_url} {organiser_page_url} {country} {advertise_url} {personal_note} {sender_name}. Empty placeholders are dropped with their line.",
+    icon: "mail",
+    sort: "sort",
+    template: "{{name}} ({{language}})",
+    fields: [
+      stringPk("key", "Short id, e.g. first_contact_en"),
+      field("status", "string", { required: true, default: "active", width: "half", choices: choices("active", "draft", "retired") }),
+      field("sort", "integer", { hidden: true }),
+      field("name", "string", { required: true, width: "half" }),
+      field("purpose", "string", { width: "half", choices: choices("first_contact", "follow_up", "offer", "enquiry_reply", "welcome") }),
+      field("language", "string", { width: "half", default: "en", choices: choices("en", "de", "es", "da", "sv", "hu", "fr") }),
+      field("subject", "string", { required: true }),
+      field("body", "text", { required: true, note: "Plain text. Keep it short: no attachments, no tracking" }),
+      field("follow_up_days", "integer", { width: "half", note: "Days until next_follow_up when sent with this template" }),
+      updatedAt(),
+    ],
+  },
+  {
+    collection: "ttc_lead_activity",
+    note: "History for each lead: drafts made, emails marked sent, replies and notes. Written by the outreach flows; add replies and notes by hand.",
+    icon: "history",
+    template: "{{type}} · {{lead}}",
+    fields: [
+      intPk(),
+      { ...field("lead", "integer", { required: true, width: "half", note: "The lead this belongs to" }), meta: { ...field("lead", "integer", { required: true, width: "half" }).meta, interface: "select-dropdown-m2o", display: "related-values", display_options: { template: "{{organiser}}" }, options: { template: "{{organiser}}" } } },
+      field("type", "string", { required: true, width: "half", choices: choices("drafted", "sent", "reply", "call", "note", "status") }),
+      field("template", "string", { width: "half" }),
+      field("subject", "string"),
+      field("body", "text"),
+      field("date_created", "timestamp", { special: ["date-created"], readonly: true, width: "half" }),
+    ],
+  },
+  {
     collection: "ttc_settings",
     note: "One row of site-wide values written by the refresh job.",
     icon: "settings",
@@ -358,6 +437,11 @@ const ACCOUNTS: Account[] = [
         collection: "ttc_submissions", action: "create" as const, presets: { status: "pending" },
         fields: ["camp_title", "organiser", "url", "start", "end", "city", "country", "venue", "ages", "level", "price", "residential", "notes", "contact_name", "contact_email"],
       },
+      // the /advertise enquiry form: create only, always as a new enquiry, never read back
+      {
+        collection: "ttc_leads", action: "create" as const, presets: { status: "new", source: "enquiry_form", priority: 1 },
+        fields: ["organiser", "website", "contact_name", "contact_role", "email", "phone", "country", "interest", "message"],
+      },
     ],
   },
   {
@@ -415,8 +499,22 @@ async function ensureAccounts(tokenFile?: string) {
   }
 }
 
+/** Links each activity row to its lead (and the o2m "activity" list on the lead). */
+async function ensureRelations() {
+  const have = await directus.request(readRelations());
+  const exists = have.some((r: { collection: string; field: string }) => r.collection === "ttc_lead_activity" && r.field === "lead");
+  if (exists) return;
+  await directus.request(createRelation({
+    collection: "ttc_lead_activity", field: "lead", related_collection: "ttc_leads",
+    meta: { one_field: "activity", sort_field: null, one_deselect_action: "delete" },
+    schema: { on_delete: "CASCADE" },
+  } as never));
+  console.log("created relation ttc_lead_activity.lead → ttc_leads");
+}
+
 async function main() {
   await ensureCollections();
+  await ensureRelations();
   await ensureAccounts(process.env.SET_SERVICE_TOKENS_FILE);
   console.log("done");
 }
