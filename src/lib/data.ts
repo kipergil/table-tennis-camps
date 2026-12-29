@@ -32,6 +32,8 @@ export interface Camp {
   price: string;
   lat: number | null;
   lng: number | null;
+  /** The day it was first listed here, YYYY-MM-DD. */
+  added: string;
   updated?: string | null;
   archivedAt?: string | null;
 }
@@ -81,7 +83,7 @@ export function safeUrl(u: unknown): string {
 const CAMP_FIELDS = [
   "id", "slug", "status", "title", "start", "end", "time", "category", "organiser", "venue", "area", "city",
   "country", "address", "online", "residential", "summary", "url", "ages", "level", "price", "lat", "lng",
-  "date_updated", "archived_at",
+  "first_seen", "date_updated", "archived_at",
 ];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -111,6 +113,7 @@ function toCamp(r: any): Camp {
     price: s(r.price),
     lat: typeof r.lat === "number" ? r.lat : null,
     lng: typeof r.lng === "number" ? r.lng : null,
+    added: s(r.first_seen).slice(0, 10),
     updated: r.date_updated ?? null,
     archivedAt: r.archived_at ?? null,
   };

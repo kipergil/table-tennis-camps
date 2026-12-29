@@ -75,7 +75,7 @@
   if (LEVELS.some(function (w) { return w[0] === params.get("level"); })) state.level = params.get("level");
   if (params.get("stay") === "1") state.stay = "1";
   if (params.get("saved") === "1") state.saved = "1";
-  if (/^(short|long)$/.test(params.get("sort") || "")) state.sort = params.get("sort");
+  if (/^(new|short|long)$/.test(params.get("sort") || "")) state.sort = params.get("sort");
   // the page decides the view (/, /calendar, /map); old ?view= links still work
   var VIEW_PATH = { list: "/", calendar: "/calendar", map: "/map" };
   var pageView = document.getElementById("results").dataset.view;
@@ -295,10 +295,22 @@
   }
   function cards(list) { return '<div class="cards">' + list.map(C.cardHTML).join("") + '</div>'; }
 
+  // newest listings first, under the day they were added; camps added together run soonest first
+  function recentHTML(list) {
+    var groups = {};
+    list.forEach(function (e) { var k = e.added || ""; (groups[k] = groups[k] || []).push(e); });
+    return Object.keys(groups).sort().reverse().map(function (k, i) {
+      var label = k ? "Added " + rangeText(parseD(k), parseD(k)) : "Added earlier";
+      groups[k].sort(function (a, b) { return a._s - b._s; });
+      return '<section class="month" aria-label="' + label + '">' + monthHead(label, groups[k].length) + cards(groups[k]) + '</section>' +
+        (i === 0 ? C.supportBoxHTML() : "");
+    }).join("");
+  }
   function renderList(list) {
     var box = document.getElementById("view-list");
     if (!list.length) { box.innerHTML = emptyHTML(); return; }
     var h = "";
+    if (state.sort === "new") { box.innerHTML = recentHTML(list); return; }
     if (state.sort !== "soon") {
       var sorted = list.slice().sort(function (a, b) {
         return (state.sort === "short" ? a._days - b._days : b._days - a._days) || a._s - b._s;
