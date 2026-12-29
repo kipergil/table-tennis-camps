@@ -38,10 +38,37 @@ scrapers + hand-checked camps ──> scripts/update_events.py ──> Directus 
 
 Two scoped accounts, created by `scripts/directus/apply-schema.ts`:
 
-- **TT Camps Site**: read-only on `ttc_camps`, `ttc_pages` and `ttc_settings`. Its token
+- **TT Camps Site**: reads `ttc_camps`, `ttc_pages`, `ttc_settings` and `ttc_organisers`; creates
+  form submissions and enquiries; and handles members, claims and owner edits (see below). Its token
   is the Vercel `DIRECTUS_TOKEN`.
 - **TT Camps Service**: read and write on all `ttc_*` collections (no delete on
   `ttc_camps`). For running the scripts outside the Claude cloud environment.
+
+## Organiser accounts and claims
+
+Organisers can claim their page and then keep it and its camps up to date themselves. Sign-in is
+[Clerk](https://clerk.com) (app "Table Tennis Camps"; email code, no passwords). Members are kept
+apart from Directus users: they never get Directus access, and every check of who may do what is in
+`src/lib/members.ts` and `src/lib/actions.ts`.
+
+| Collection | What it holds |
+| --- | --- |
+| `ttc_members` | A copy of each Clerk account, made when someone signs in. `status: blocked` stops them claiming or editing |
+| `ttc_organisers` | Organiser profiles for `/organisers/<slug>` (id = the slug): tagline, description, links, contact, coaches, `verified`, `owner` |
+| `ttc_claims` | Requests to manage an organiser: `pending` → `approved` / `rejected`, later `revoked` (by you), `released` (by the owner) or `withdrawn` |
+| `ttc_owner_edits` | Every change an owner saved, old → new |
+
+How it works:
+
+1. A signed-in member opens **Claim this page** on an organiser or camp page (`/claim/<slug>`) and says how they're connected and how to confirm it.
+2. You get an email and review it at **`/admin/claims`** (signed in with an address in `ADMIN_EMAILS`). The page shows whether the contact email is on the organiser's website domain. Approve or reject (the note is emailed on rejection); the member is emailed either way.
+3. An approved owner manages everything at **`/my-listings/<claim id>`**: the organiser profile, every upcoming camp (dates, price, ages, level, description, booking link, venue), new camps, and removing a camp. Changes are live at once; you get an email for each one.
+4. The weekly refresh keeps owners' changes: each changed field is listed in `ttc_camps.owner_fields`, and `update_events.py` doesn't overwrite those. Camps an owner adds are stored in `ttc_curated_camps` too (`source: owner`); a camp an owner removes is added to `ttc_exclusions`.
+5. To take access away, use **Remove access** on `/admin/claims` (or set the claim to `revoked` in Directus). It applies on the owner's next save.
+
+Email flows (`scripts/directus/apply_claim_flows.py`, idempotent): new claim → admin; approved / not approved → member; given up or withdrawn → admin; owner change → admin.
+
+Vercel variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (live keys in Production, test keys in Preview), `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up`, `ADMIN_EMAILS`. The site's `DIRECTUS_TOKEN` (TT Camps Site) can now also create and update members, claims, organisers and owner edits, and update owners' camps.
 
 Sponsorship leads, email templates and the outreach flows are described in [scripts/directus/outreach/README.md](scripts/directus/outreach/README.md); the formats themselves are on the `/advertise` page.
 

@@ -12,6 +12,7 @@
     "instagram:preview": "NODE_OPTIONS=--conditions=react-server tsx scripts/instagram/preview.ts"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
     "@directus/sdk": "^23.0.0",
     "next": "16.2.10",
     "react": "19.2.4",

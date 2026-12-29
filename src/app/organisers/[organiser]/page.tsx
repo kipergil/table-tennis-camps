@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LandingPage } from "@/components/landing";
-import { getUpcomingCamps } from "@/lib/data";
+import { getOrganiserProfiles, getUpcomingCamps } from "@/lib/data";
+import { OrganiserAbout } from "@/components/organiser";
 import { MIN_INDEX, countryHref, getKnownNames, groupBy, introText, organiserHref, typeHref, typeOf } from "@/lib/landing";
-import { clip, hostOf, withUtm } from "@/lib/seo";
+import { clip } from "@/lib/seo";
 import { OG_BASE, OG_IMAGE } from "@/lib/site";
 
 export const revalidate = 900;
@@ -39,6 +40,8 @@ export default async function Organiser({ params }: Props) {
   const d = await load((await params).organiser);
   if (!d) notFound();
   const { name, camps } = d;
+  const key = (await params).organiser;
+  const profile = (await getOrganiserProfiles()).get(key);
   const sites = groupBy(camps, (c) => (c.url ? new URL(c.url).origin : ""));
   const site = sites[0]?.name ?? "";
   return (
@@ -46,11 +49,16 @@ export default async function Organiser({ params }: Props) {
       crumbs={[{ name: "Camps", path: "/" }, { name: "Organisers", path: "/organisers" }, { name, path: organiserHref(name) }]}
       h1={`Table tennis camps by ${name}`}
       intro={introText(camps)}
-      about={site ? (
-        <p className="landing-site">
-          Book on the organiser&apos;s own site: <a href={withUtm(site)} target="_blank" rel="noopener">{hostOf(site)}</a>
-        </p>
-      ) : null}
+      about={
+        <>
+          <OrganiserAbout p={profile} fallbackSite={site} />
+          {profile?.verified ? null : (
+            <p className="claim-cta">
+              Run {name}? <a href={`/claim/${key}`}>Claim this page</a> to update your camps and add your own description, free.
+            </p>
+          )}
+        </>
+      }
       rows={[
         { label: "Countries", items: groupBy(camps, (c) => c.country).map((g) => ({ ...g, href: countryHref(g.name), flag: g.name })) },
         { label: "Types", items: groupBy(camps, (c) => c.category).map((t) => ({ ...t, name: typeOf(t.name)?.name ?? t.name, href: typeHref(t.name) })) },
