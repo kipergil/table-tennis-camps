@@ -114,7 +114,7 @@ const CATEGORIES = ["Holiday camp", "Adult & club camp", "High-performance camp"
   .map((c) => ({ text: c, value: c }));
 const ORIGINS = [
   "cookeanddeaton", "lodziak", "borussia", "ttamerica", "mdttc", "paddlepalace", "ttcampshungary",
-  "rfetm", "bordtennisdanmark", "nordic", "butterfly", "curated",
+  "rfetm", "bordtennisdanmark", "nordic", "butterfly", "topspeed", "zugbruecke", "curated",
 ].map((v) => ({ text: v, value: v }));
 
 // Fields every camp-shaped collection shares (the feed and the hand-curated input).

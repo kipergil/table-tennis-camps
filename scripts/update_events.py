@@ -961,6 +961,159 @@ def source_nordic():
     return items, 1
 
 
+# --- TopSpeed (Germany and Croatia) -----------------------------------------
+# A shop: each course location is a product, and its dates are the options of
+# the "Termin" choice ("12.02.27-14.02.27").
+
+TS_URL = "https://topspeed-tt.com/Lehrgaenge/"
+TS_RANGE = re.compile(r"(\d{2})\.(\d{2})\.(\d{2})\s*-\s*(\d{2})\.(\d{2})\.(\d{2})")
+# Checked on each product page. A new location is still listed, without a venue.
+TS_PLACES = {
+    "dachau": dict(venue="Turnhalle der Montessori Schule", area="Dachau, Bavaria", city="Dachau",
+                   address="Geschwister-Scholl-Str. 2, 85221 Dachau, Germany"),
+    "putzbrunn": dict(venue="PSV Dreifachturnhalle", area="Putzbrunn, Bavaria", city="Putzbrunn",
+                      address="Hohenbrunner Str. 5, 85640 Putzbrunn, Germany"),
+    "utting": dict(venue="Turnhalle des TSV Utting", area="Utting am Ammersee, Bavaria",
+                   city="Utting am Ammersee", address="Auray Str. 13, 86919 Utting am Ammersee, Germany"),
+    "ailingen": dict(venue="Rotach-Halle", area="Ailingen, Lake Constance", city="Ailingen",
+                     address="Leonie-Fürst-Str. 6, 88048 Ailingen, Germany"),
+    "vrsar": dict(venue="Sporthalle Saline", area="Vrsar, Istria", city="Vrsar", country="Croatia",
+                  address="Pentalon 1F, 52450 Vrsar, Croatia"),
+    "umag": dict(venue="Grundschule Umag sports hall", area="Umag, Istria", city="Umag", country="Croatia",
+                 address="Skolska ulica 14, 52470 Umag, Croatia"),
+}
+
+
+def source_topspeed():
+    items, pages = [], 0
+    try:
+        listing = fetch(TS_URL)
+    except (urllib.error.URLError, OSError) as e:
+        log("topspeed failed", e)
+        return items, 0
+    links = sorted(set(re.findall(r'href="(https://topspeed-tt\.com/TT-Lehrgaenge-in-[^"?#]+)"', listing)))
+    for url in links:
+        try:
+            page = fetch(url)
+        except (urllib.error.URLError, OSError) as e:
+            log("topspeed page failed", url, e)
+            continue
+        pages += 1
+        slug = re.search(r"TT-Lehrgaenge-in-([^/]+)", url).group(1)
+        key = slug.split("-")[0].lower()
+        place = dict(TS_PLACES.get(key) or {})
+        if not place:
+            log("topspeed: new location, add its venue to TS_PLACES:", url)
+            place["city"] = slug.split("-")[0]
+        place.setdefault("country", "Croatia" if "Kroatien" in slug else "Germany")
+        # "not-combinable" options can't be booked with the current selection
+        labels = re.findall(r'<label class="([^"]*configurator-option-label[^"]*)"[^>]*?title="([^"]*)"', page)
+        dates = set()
+        for cls, title in labels:
+            m = TS_RANGE.fullmatch(title.strip())
+            if not m or "not-combinable" in cls:
+                continue
+            g = m.groups()
+            d1, d2 = confirm_date(g[0], g[1], "20" + g[2]), confirm_date(g[3], g[4], "20" + g[5])
+            if d1 and d2:
+                dates.add((d1, d2))
+        if not dates:
+            log("topspeed: no bookable dates on", url)
+        for d1, d2 in sorted(dates):
+            items.append(blank(
+                id=f"ts-{key}-{d1.isoformat()}",
+                title=f"TopSpeed table tennis course, {place['city']}",
+                start=d1.isoformat(), end=d2.isoformat(), category="Adult & club camp",
+                summary=("Table tennis course run by the TopSpeed table tennis school, with players "
+                         "grouped by playing strength."),
+                url=url, source="topspeed", level="All levels", organiser="TopSpeed Table Tennis", **place,
+            ))
+    log(f"topspeed: {len(items)} items from {pages} pages")
+    return items, pages
+
+
+# --- Zugbrücke Grenzau table tennis school (DE) -----------------------------
+# Hotel packages (full board, course included) with a "Termine" list such as
+# "Ostern 26.03.-29.03.2027". The regular weekend and week packages print no
+# dates, so they give nothing here.
+
+ZUG_URL = "https://www.zugbruecke.de/spa-sport/tischtennis-schule/"
+ZUG_RANGE = re.compile(
+    r"^(?P<name>[^\d\n]*?)\s*(?P<d1>\d{1,2})\.(?P<m1>\d{1,2})\.(?P<y1>20\d\d)?\s*[-–]\s*"
+    r"(?P<d2>\d{1,2})\.(?P<m2>\d{1,2})\.(?P<y2>20\d\d)\s*$", re.M)
+ZUG_WORDS = re.compile(  # "vom 25. bis 27. Juni 2027"
+    r"vom\s+(\d{1,2})\.\s*bis\s+(\d{1,2})\.\s*(Januar|Februar|März|April|Mai|Juni|Juli|August|"
+    r"September|Oktober|November|Dezember)\s+(20\d\d)")
+ZUG_MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+              "September", "Oktober", "November", "Dezember"]
+ZUG_HOLIDAYS = {"Ostern": "Easter", "Christi Himmelfahrt": "Ascension Day", "Pfingsten": "Whitsun",
+                "Fronleichnam": "Corpus Christi", "Allerheiligen": "All Saints' Day"}
+ZUG_COURSES = {  # page slug: (title, focus, ages, level)
+    "xl-lehrgaenge": ("long weekend course", "Long holiday-weekend course", "", "All levels"),
+    "spezialtraining-noppenlehrgang": ("pimples course", "Special course on playing with pimpled rubbers", "", ""),
+    "spezialtraining-seniorenlehrgang": ("seniors' course", "Special course for senior players", "Seniors", ""),
+    "spezialtraining-aufschlag-rueckschlag": (
+        "serve and return course", "Special course on serve, return and the opening ball", "", ""),
+    "spezialtraining-anfaenger": ("beginners' course", "Special course on the basics for beginners", "", "Beginner"),
+}
+
+
+def source_zugbruecke():
+    items, pages = [], 0
+    try:
+        listing = fetch(ZUG_URL)
+    except (urllib.error.URLError, OSError) as e:
+        log("zugbruecke failed", e)
+        return items, 0
+    slugs = sorted(set(re.findall(
+        r"https://www\.zugbruecke\.de/angebote/((?:xl-lehrg|spezialtraining|tischtennis)[a-z0-9-]*)/", listing)))
+    for slug in slugs:
+        url = f"https://www.zugbruecke.de/angebote/{slug}/"
+        try:
+            page = fetch(url)
+        except (urllib.error.URLError, OSError) as e:
+            log("zugbruecke page failed", url, e)
+            continue
+        pages += 1
+        txt = text_of(page)
+        found = {}
+        for m in ZUG_RANGE.finditer(txt):
+            d2 = confirm_date(m["d2"], m["m2"], m["y2"])
+            d1 = confirm_date(m["d1"], m["m1"], m["y1"] or m["y2"])
+            if d1 and d2 and d1 > d2 and not m["y1"]:
+                d1 = confirm_date(m["d1"], m["m1"], int(m["y2"]) - 1)  # over New Year
+            if d1 and d2:
+                found[d1] = (d2, m["name"].strip(" :–-"))
+        for m in ZUG_WORDS.finditer(txt):
+            month = ZUG_MONTHS.index(m[3]) + 1
+            d1, d2 = confirm_date(m[1], month, m[4]), confirm_date(m[2], month, m[4])
+            if d1 and d2:
+                found.setdefault(d1, (d2, ""))
+        if not found:
+            continue
+        if slug not in ZUG_COURSES:
+            log("zugbruecke: new course page, add it to ZUG_COURSES:", url)
+        name, focus, ages, level = ZUG_COURSES.get(slug, ("course", "Table tennis course", "", ""))
+        pm = re.search(r"\bab\s+(\d+),(\d\d)\s*€", txt)
+        for d1, (d2, label) in sorted(found.items()):
+            nights = (d2 - d1).days
+            holiday = ZUG_HOLIDAYS.get(label, "")
+            items.append(blank(
+                id=f"zug-{slug}-{d1.isoformat()}",
+                title=f"Zugbrücke Grenzau {holiday + ' ' if holiday else ''}{name}",
+                start=d1.isoformat(), end=d2.isoformat(), category="Residential camp",
+                summary=(f"{focus} at the hotel and table tennis school in Grenzau, home of Bundesliga club "
+                         f"TTC Zugbrücke Grenzau. {nights} nights with full board."),
+                url=url, source="zugbruecke", ages=ages, level=level, residential=True,
+                price=f"From {_euro(pm[1] + '.' + pm[2])} per person" if pm else "",
+                venue="Hotel Zugbrücke Grenzau", area="Grenzau, Höhr-Grenzhausen",
+                address="Brexbachstraße 11, 56203 Höhr-Grenzhausen, Germany",
+                city="Höhr-Grenzhausen", country="Germany", organiser="Tischtennis-Schule Zugbrücke Grenzau",
+            ))
+    log(f"zugbruecke: {len(items)} items from {pages} pages")
+    return items, pages
+
+
 # name, function, primary. If every primary source loads zero pages the
 # network is blocked and the script refuses to write a near-empty feed.
 AUTOMATIC = [
@@ -976,6 +1129,8 @@ AUTOMATIC = [
     ("bordtennisdanmark", source_bordtennisdanmark, False),
     ("nordic", source_nordic, False),
     ("butterfly", source_butterfly, False),
+    ("topspeed", source_topspeed, False),
+    ("zugbruecke", source_zugbruecke, False),
 ]
 
 # --------------------------------------------------------------------------
@@ -988,7 +1143,7 @@ NOMINATIM_CC = {"Norway": "no", "Malta": "mt", "United Kingdom": "gb", "United S
                 "Singapore": "sg", "Germany": "de", "Netherlands": "nl",
                 "France": "fr", "Spain": "es", "Austria": "at", "Sweden": "se",
                 "China": "cn", "Hong Kong": "hk", "Denmark": "dk", "Belgium": "be",
-                "Switzerland": "ch", "Hungary": "hu", "Italy": "it", "Portugal": "pt", "Japan": "jp"}
+                "Switzerland": "ch", "Hungary": "hu", "Croatia": "hr", "Italy": "it", "Portugal": "pt", "Japan": "jp"}
 
 
 def load_geocache():
@@ -1249,7 +1404,7 @@ def normalise(it):
 # --------------------------------------------------------------------------
 
 ORIGINS = {"cookeanddeaton", "lodziak", "borussia", "ttamerica", "mdttc", "paddlepalace", "ttcampshungary",
-           "rfetm", "bordtennisdanmark", "nordic", "butterfly"}
+           "rfetm", "bordtennisdanmark", "nordic", "butterfly", "topspeed", "zugbruecke"}
 MAX_ARCHIVE_SHARE = 0.5  # refuse to drop more than half the live camps (other than ones that ended) in one run
 
 

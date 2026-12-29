@@ -108,6 +108,9 @@ Automatic sources, each in its own function that logs and skips on failure:
   English page are taken (written for international players); the start date is
   cross-checked against the site's own timestamp.
 - **Butterfly Online** camp directory (US and Canada clubs), using only headings with a full date range and a year.
+- **TopSpeed** courses (Germany and Croatia), from the date options on each course's shop page.
+- **Zugbrücke Grenzau** table tennis school (DE), from the "Termine" lists on its course packages.
+  Packages without printed dates are skipped.
 
 If every primary source loads zero pages, the network is blocked and the script
 exits with code 2 without writing anything. If more than half of the live camps
