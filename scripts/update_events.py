@@ -1229,6 +1229,7 @@ def geocode(items, cache, offline=False):
     #    country. A result is only trusted when it is verifiably the place:
     #    the same house number on the same street, or a named place whose name
     #    is the venue's name. Street or town centroids are never used.
+    missed = set()  # asked and not found this run: one venue can hold many camps
     for it in items:
         if it.get("lat") is not None or it.get("online"):
             continue
@@ -1245,11 +1246,14 @@ def geocode(items, cache, offline=False):
             key = f"q:{cc}:{q}"
             if offline:
                 break
+            if (key, it.get("venue", "")) in missed:
+                continue
             hit = _nominatim(q, cc, it.get("venue", ""))
             if hit:  # misses aren't cached, so they're retried next run
                 cache[key] = hit
                 it["lat"], it["lng"] = hit
                 break
+            missed.add((key, it.get("venue", "")))
         # the same venue is often listed many times (Borussia); reuse a pin found this run
         if it.get("lat") is not None and it.get("venue"):
             for other in items:
