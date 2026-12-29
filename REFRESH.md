@@ -40,8 +40,12 @@ python3 scripts/update_events.py
 - It takes about a minute. Automatic sources: Cooke & Deaton, Tom Lodziak,
   Borussia Düsseldorf (TT-Schule courses and kids' holiday camps), Table Tennis
   America, Maryland Table Tennis Center, Paddle Palace, TT Camps Hungary, the
-  Spanish federation (RFETM) agenda, Bordtennis Danmark, Nordic Table Tennis and
-  the Butterfly Online directory.
+  Spanish federation (RFETM) agenda, Bordtennis Danmark, Nordic Table Tennis, the
+  Butterfly Online directory, TopSpeed (Germany and Croatia) and the Zugbrücke
+  Grenzau table tennis school (Germany).
+- If the log says TopSpeed has a **new location** or Zugbrücke a **new course page**,
+  the camp is still listed but with few details. Mention it in the report so the
+  script's table can be extended.
 - It merges them with the curated camps, geocodes, and syncs `ttc_camps`: new and
   changed camps are published, camps that ended or vanished from their source are
   archived.
@@ -70,7 +74,8 @@ Manual source groups to check every week (sites that can't be scraped reliably):
 
 1. **UK coaches and clubs**: Planet Table Tennis (planettabletennis.com), BriBar
    Table Tennis (bribartt.co.uk/tournaments-coaching-courses/, which blocks scripts),
-   EBATT (ebatt.co.uk), and new dates on Cooke & Deaton and Tom Lodziak that the
+   eBaTT (ebatt.co.uk/services/#table-tennis-camps, school-holiday camps in New
+   Barnet, North London), and new dates on Cooke & Deaton and Tom Lodziak that the
    script missed.
 2. **Europe**: B75 International Camp, Hirtshals, Denmark (b75.dk/arrangementer/sommerlejr,
    every July; registration at b75.nemtilmeld.dk). Ping Center GV Hennebont, France
@@ -78,8 +83,19 @@ Manual source groups to check every week (sites that can't be scraped reliably):
    confirm which weeks run). Urban Table Tennis international camps
    (urbantabletennis.com/en/elite/international-camps). TT Camps Hungary, for Eger
    academy and international camps beyond the summer page. ETTU Eurotalents and
-   development camps (ettu.org news). HiTT Malta (hittmalta.mt). TTPOR training camp,
-   Portugal (ttpor.pt). Hungarian federation summer camps (tabletennis.hu).
+   development camps (ettu.org news). HiTT Malta (hittmalta.mt). TTPOR, Setúbal,
+   Portugal (www.ttpor.pt/index.php/ttpor/campo-de-treino-ttpor/, over http): training
+   is open all year with no set dates, so list it only if a dated camp appears.
+   Ferenc Karsai's international camps, Balatonfüred, Hungary
+   (tabletennis.hu/angol/main.htm, usually July and August): the 2026 camp was
+   cancelled, so wait for new dates on the site.
+   - **Germany and Croatia**: TopSpeed (topspeed-tt.com/Lehrgaenge/) is scraped
+     automatically: Dachau, Putzbrunn, Utting, Ailingen, Vrsar and Umag. Don't add
+     curated entries for new dates. The existing `cur-topspeed-*` entries win over the
+     scraped ones, so keep them until they end, and remove one if its date disappears
+     from the site. Zugbrücke Grenzau (zugbruecke.de/spa-sport/tischtennis-schule/) is
+     scraped too, for its dated courses only. Its regular "Tischtennis-Wochenende" and
+     "Tischtennis-Woche" packages print no dates on the page and are left out.
    - **Spain**: the federation's camp agenda (rfetm.es/agenda-campus) is scraped
      automatically. Also check the camp sites it links to, for editions it hasn't
      listed yet: MasterSpin TT, Jávea (masterspintt.com, every August); ZonaTT
@@ -105,7 +121,9 @@ Manual source groups to check every week (sites that can't be scraped reliably):
    mini-camps (njttc.org/summercamp.html, /holidaycamp.html), Paddle Palace ITTF
    coaching clinics, and the Table Tennis America International Elite Camp.
 4. **Directories**: Table Tennis Coach UK's list of camps in the UK and Europe
-   (tabletenniscoach.me.uk/table-tennis-camps-in-uk-and-europe/), Butterfly Online
+   (tabletenniscoach.me.uk/table-tennis-camps-in-uk-and-europe/; every organiser on
+   it was covered here on 2026-12-29, so look for names that are new since then; its
+   links and details are sometimes out of date), Butterfly Online
    camps and classes (butterflyonline.com/we-are-butterfly/camps-classes/, for clubs
    whose dates the script couldn't parse), and Expert Table Tennis camp reviews
    (experttabletennis.com).
