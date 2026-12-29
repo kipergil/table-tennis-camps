@@ -1272,7 +1272,7 @@ def sync_camps(merged, excluded, dry):
     never deleted, so their pages and sitemap entries stay."""
     today = TODAY.isoformat()
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    existing = {r["id"]: r for r in directus.get_items("ttc_camps", fields="id,status,slug,first_seen,end")}
+    existing = {r["id"]: r for r in directus.get_items("ttc_camps", fields="id,status,slug,first_seen,end,owner_fields")}
     rows, new = [], 0
     for c in merged:
         old = existing.get(c["id"])
@@ -1285,6 +1285,10 @@ def sync_camps(merged, excluded, dry):
             "last_seen": today,
             "archived_at": None,
         })
+        # Fields the organiser's verified owner changed on the site win over every source.
+        for k in (old or {}).get("owner_fields") or []:
+            if k != "status":
+                row.pop(k, None)
         new += old is None
         rows.append(row)
     live = {c["id"] for c in merged}

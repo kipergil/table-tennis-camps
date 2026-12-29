@@ -5,11 +5,12 @@ import {
   Breadcrumbs, CalIcon, JsonLd, LEAFLET, OrgIcon, OutIcon, PinIcon, ShareBox, ShareIcon, SiteFooter, SiteNav, SupportBox,
 } from "@/components/chrome";
 import { LegacyScripts } from "@/components/legacy-scripts";
-import { type Camp, getCampBySlug, getUpcomingCamps, isUpcoming, today } from "@/lib/data";
+import { type Camp, getCampBySlug, getUpcomingCamps, isUpcoming, today, getOrganiserProfiles } from "@/lib/data";
+import { VerifiedMark } from "@/components/organiser";
 import { countryHref, organiserHref, rangeLong, season, seriesOf, typeHref, typeOf } from "@/lib/landing";
 import {
   campDescription, campHref, campJsonLd, campTitle, days, gcalLink, hostOf, longDate, mapsLink, money, parsePrice, placeText,
-  rangeShort, whenText, withUtm,
+  rangeShort, slug, whenText, withUtm,
 } from "@/lib/seo";
 import { OG_BASE, OG_IMAGE, abs } from "@/lib/site";
 
@@ -88,6 +89,8 @@ export default async function CampPage({ params }: Props) {
   const similar = upcoming ? similarTo(c, all, new Set(more.map((x) => x.id))) : [];
   const type = typeOf(c.category);
   const checked = c.updated ? longDate(c.updated.slice(0, 10)) : "";
+  const orgKey = c.organiser ? slug(c.organiser) : "";
+  const verified = orgKey ? Boolean((await getOrganiserProfiles()).get(orgKey)?.verified) : false;
 
   const facts: [string, React.ReactNode][] = [
     ["Dates", whenText(c)],
@@ -142,6 +145,7 @@ export default async function CampPage({ params }: Props) {
                   </a>
                 ) : null}
                 <a className="tag tag-link" href={typeHref(c.category)}>{c.category}</a>
+                {verified ? <VerifiedMark small /> : null}
               </div>
               <h1 className="detail-title">{heading}</h1>
               {place ? <p className="detail-place"><Flag country={c.country} /><span>{place}</span></p> : null}
@@ -260,6 +264,13 @@ export default async function CampPage({ params }: Props) {
                   </div>
                 ) : null}
                 {checked ? <p className="book-checked">Last checked {checked}. Always confirm the details with the organiser.</p> : null}
+                {orgKey ? (
+                  <p className="book-claim">
+                    {verified
+                      ? <>Kept up to date by {c.organiser}.</>
+                      : <>Organise this camp? <a href={`/claim/${orgKey}`}>Claim your organiser page</a> to keep it up to date.</>}
+                  </p>
+                ) : null}
               </aside>
             </div>
 

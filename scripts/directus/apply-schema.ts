@@ -107,6 +107,12 @@ const intPk = (): FieldDef => ({
   meta: { interface: "input", readonly: true, hidden: true },
   schema: { is_primary_key: true, has_auto_increment: true },
 });
+const uuidPk = (): FieldDef => ({
+  field: "id",
+  type: "uuid",
+  meta: { interface: "input", readonly: true, hidden: true, special: ["uuid"] },
+  schema: { is_primary_key: true, is_nullable: false },
+});
 const updatedAt = (): FieldDef => field("date_updated", "timestamp", { special: ["date-updated"], readonly: true, hidden: true });
 
 const choices = (...v: string[]): Choice[] => v.map((x) => ({ text: x[0]!.toUpperCase() + x.slice(1), value: x }));
@@ -178,6 +184,8 @@ const COLLECTIONS: CollectionDef[] = [
       field("first_seen", "date", { width: "half", readonly: true }),
       field("last_seen", "date", { width: "half", readonly: true, note: "Last day a source still listed it" }),
       field("archived_at", "timestamp", { width: "half", readonly: true }),
+      field("owner_fields", "json", { tags: true, note: "Fields the organiser's verified owner changed on the site. The refresh job keeps these values and doesn't overwrite them." }),
+      field("owner_updated_at", "timestamp", { width: "half", readonly: true, note: "Last change by the organiser's owner" }),
       updatedAt(),
     ],
   },
@@ -361,6 +369,101 @@ const COLLECTIONS: CollectionDef[] = [
     ],
   },
   {
+    collection: "ttc_members",
+    note: "Site members: a copy of each Clerk account (separate from Directus users), made when someone signs in on the site. Claims and owner edits point here.",
+    icon: "group",
+    template: "{{email}}",
+    fields: [
+      stringPk("id", "Clerk user id (user_...)"),
+      field("email", "string", { required: true, width: "half" }),
+      field("first_name", "string", { width: "half" }),
+      field("last_name", "string", { width: "half" }),
+      field("image_url", "string", { width: "half" }),
+      field("status", "string", { width: "half", default: "active", choices: choices("active", "blocked"), note: "blocked: can sign in but can't claim or edit" }),
+      field("last_seen", "timestamp", { width: "half", readonly: true }),
+      field("date_created", "timestamp", { special: ["date-created"], readonly: true, width: "half" }),
+      updatedAt(),
+    ],
+  },
+  {
+    collection: "ttc_organisers",
+    note: "Organiser profiles shown on /organisers/<slug>. One row per organiser that has been claimed or given a profile. The id is the slug in the URL. An approved owner edits this on the site under My listings.",
+    icon: "storefront",
+    template: "{{name}}",
+    fields: [
+      stringPk("id", "The organiser's slug, as in /organisers/<slug>"),
+      field("name", "string", { required: true, width: "half", note: "Exactly as on its camps (the organiser field)" }),
+      field("status", "string", { required: true, default: "published", width: "half", choices: choices("published", "hidden"), note: "hidden: profile text not shown (camps still are)" }),
+      field("tagline", "string", { note: "One line under the name" }),
+      field("description", "text", { note: "About the organiser, plain text, a few paragraphs" }),
+      field("website", "string", { width: "half" }),
+      field("booking_url", "string", { width: "half", note: "Where people book or ask about camps" }),
+      field("email", "string", { width: "half", note: "Public contact email (shown on the page)" }),
+      field("phone", "string", { width: "half", note: "Public phone (shown on the page)" }),
+      field("city", "string", { width: "half" }),
+      field("country", "string", { width: "half" }),
+      field("founded", "string", { width: "half" }),
+      field("coaches", "text", { note: "Head coaches, one per line" }),
+      field("logo_url", "string", { width: "half", note: "https link to a logo image" }),
+      field("instagram", "string", { width: "half" }),
+      field("facebook", "string", { width: "half" }),
+      field("verified", "boolean", { default: false, width: "half", note: "Shown as Verified organiser: set when a claim is approved" }),
+      field("owner", "string", { width: "half", note: "ttc_members id of the approved owner" }),
+      field("date_created", "timestamp", { special: ["date-created"], readonly: true, width: "half" }),
+      updatedAt(),
+    ],
+  },
+  {
+    collection: "ttc_claims",
+    note: "Requests to manage an organiser and its camps. Review them on the site at /admin/claims (or here). approved = the member can edit the organiser profile and its camps; set to revoked to take that away.",
+    icon: "verified_user",
+    archive: { field: "status", value: "withdrawn", unarchive: "pending" },
+    template: "{{organiser_name}} · {{status}}",
+    fields: [
+      uuidPk(),
+      field("status", "string", { required: true, default: "pending", width: "half",
+        choices: choices("pending", "approved", "rejected", "revoked", "released", "withdrawn"),
+        note: "pending → approved or rejected. revoked: you took access away. released: the owner gave it up. withdrawn: cancelled before review" }),
+      field("organiser", "string", { required: true, width: "half", note: "Organiser slug (ttc_organisers id)" }),
+      field("organiser_name", "string", { width: "half" }),
+      field("member", "string", { required: true, width: "half", note: "ttc_members id (Clerk user id)" }),
+      field("member_email", "string", { width: "half", note: "The email the member signed in with" }),
+      field("relationship", "string", { required: true, width: "half", choices: choices("owner", "staff", "coach", "agency") }),
+      field("contact_name", "string", { width: "half" }),
+      field("contact_role", "string", { width: "half" }),
+      field("contact_email", "string", { required: true, width: "half" }),
+      field("contact_phone", "string", { width: "half" }),
+      field("website", "string", { width: "half", note: "Their official site, to check the email domain against" }),
+      field("evidence", "text", { required: true, note: "How we can confirm they run it" }),
+      field("admin_note", "text", { note: "Your note. The reason is emailed to the member if the claim is rejected" }),
+      field("reviewed_at", "timestamp", { width: "half", readonly: true }),
+      field("released_at", "timestamp", { width: "half", readonly: true }),
+      field("date_created", "timestamp", { special: ["date-created"], readonly: true, width: "half" }),
+      updatedAt(),
+    ],
+  },
+  {
+    collection: "ttc_owner_edits",
+    note: "Every change an approved owner saved on the site, old → new. Written by the site; a flow emails each one to the admin.",
+    icon: "history_edu",
+    template: "{{organiser_name}} · {{target}} · {{date_created}}",
+    fields: [
+      intPk(),
+      field("claim", "string", { required: true, width: "half", note: "ttc_claims id that allowed the change" }),
+      field("member", "string", { required: true, width: "half" }),
+      field("member_email", "string", { width: "half" }),
+      field("organiser", "string", { required: true, width: "half" }),
+      field("organiser_name", "string", { width: "half" }),
+      field("target", "string", { required: true, width: "half", choices: choices("profile", "camp", "new_camp", "hide_camp") }),
+      field("camp_id", "string", { width: "half" }),
+      field("camp_title", "string", { width: "half" }),
+      field("page_url", "string", { width: "half" }),
+      field("changes", "json", { note: "[{field, old, new}]" }),
+      { ...field("summary", "text", { note: "What changed, as HTML" }), meta: { ...field("summary", "text").meta, interface: "input-rich-text-html" } },
+      field("date_created", "timestamp", { special: ["date-created"], readonly: true, width: "half" }),
+    ],
+  },
+  {
     collection: "ttc_settings",
     note: "One row of site-wide values written by the refresh job.",
     icon: "settings",
@@ -414,7 +517,7 @@ async function ensureCollections() {
   }
 }
 
-const SITE_READ = ["ttc_camps", "ttc_pages", "ttc_settings"];
+const SITE_READ = ["ttc_camps", "ttc_pages", "ttc_settings", "ttc_organisers"];
 const ALL = COLLECTIONS.map((c) => c.collection);
 
 interface Account {
@@ -441,6 +544,23 @@ const ACCOUNTS: Account[] = [
       {
         collection: "ttc_leads", action: "create" as const, presets: { status: "new", source: "enquiry_form", priority: 1 },
         fields: ["organiser", "website", "contact_name", "contact_role", "email", "phone", "country", "interest", "message"],
+      },
+      // members and claims (Clerk sign-in on the site): every check of who may do what is in the site's server code
+      ...(["create", "read", "update"] as const).flatMap((action) =>
+        ["ttc_members", "ttc_claims", "ttc_organisers", "ttc_curated_camps"].map((collection) => ({ collection, action })),
+      ),
+      { collection: "ttc_owner_edits", action: "create" as const },
+      { collection: "ttc_owner_edits", action: "read" as const },
+      { collection: "ttc_exclusions", action: "create" as const },
+      { collection: "ttc_exclusions", action: "read" as const },
+      // owners change their own camps; the site limits which camps and fields
+      {
+        collection: "ttc_camps", action: "update" as const,
+        fields: ["title", "start", "end", "time", "category", "venue", "area", "city", "country", "address", "online", "residential",
+          "summary", "url", "ages", "level", "price", "status", "owner_fields", "owner_updated_at"],
+      },
+      {
+        collection: "ttc_camps", action: "create" as const,
       },
     ],
   },
