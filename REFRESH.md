@@ -18,6 +18,7 @@ changes within 15 minutes, with no deploy.
 | `ttc_geocache` | `update_events.py` | Verified coordinates |
 | `ttc_settings` | `update_events.py` | Last update time and count |
 | `ttc_pages` | by hand in Directus | The About page text, and guide articles (`kind` = guide). A guide goes live only when the owner sets it to `published`; never publish one yourself. |
+| `ttc_claims`, `ttc_organisers`, `ttc_owner_edits` | the site (verified organisers) | Organisers who claimed their page edit it and its camps on the site. Never change a camp field listed in its `owner_fields`, and leave camps with `source: owner` alone: the organiser keeps those up to date. |
 | `ttc_submissions` | the "List your camp" form; the owner reviews | Camps organisers sent in. They arrive as `pending`. The owner sets them to `approved` or `rejected`; you only handle `approved` ones (step 3a). |
 
 Credentials: in the Claude cloud environment the Directus credential is injected

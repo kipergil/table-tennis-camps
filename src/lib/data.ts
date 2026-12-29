@@ -217,3 +217,34 @@ export function publicCamp(c: Camp) {
   const { status, updated, archivedAt, ...rest } = c;
   return rest;
 }
+
+/** Public profile fields of an organiser (ttc_organisers), written by its verified owner. */
+export interface OrganiserProfile {
+  id: string;
+  name: string;
+  tagline: string | null;
+  description: string | null;
+  website: string | null;
+  booking_url: string | null;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  country: string | null;
+  founded: string | null;
+  coaches: string | null;
+  logo_url: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  verified: boolean;
+}
+
+export const getOrganiserProfiles = cache(async (): Promise<Map<string, OrganiserProfile>> => {
+  const rows = (await directus.request(
+    readItems("ttc_organisers", {
+      fields: ["id", "name", "tagline", "description", "website", "booking_url", "email", "phone", "city", "country", "founded", "coaches", "logo_url", "instagram", "facebook", "verified"],
+      filter: { status: { _eq: "published" } },
+      limit: -1,
+    }),
+  ).catch(() => [])) as OrganiserProfile[];
+  return new Map(rows.map((r) => [r.id, { ...r, verified: Boolean(r.verified) }]));
+});

@@ -940,12 +940,12 @@ html.sheet-open { overflow: hidden; }
 .submit-form label { display: flex; flex-direction: column; gap: 5px; font-weight: 700; font-size: .93rem; min-width: 0; }
 .submit-form label b { color: var(--ball); }
 .submit-form small { font-weight: 500; color: var(--muted); }
-.submit-form input:not([type=checkbox]), .submit-form textarea {
+.submit-form input:not([type=checkbox]):not([type=radio]), .submit-form textarea, .submit-form select {
   width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--rule);
   background: var(--paper); color: var(--ink); font: inherit; font-weight: 500;
 }
 .submit-form textarea { resize: vertical; }
-.submit-form input:focus-visible, .submit-form textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
+.submit-form input:focus-visible, .submit-form textarea:focus-visible, .submit-form select:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
 .submit-form .f-full { grid-column: 1 / -1; }
 .submit-form .f-check { flex-direction: row; align-items: center; gap: 10px; grid-column: 1 / -1; font-weight: 600; }
 .submit-form .f-check input { width: 20px; height: 20px; accent-color: var(--primary); }
@@ -1090,4 +1090,93 @@ html.sheet-open { overflow: hidden; }
 .mk-support b { display: inline; letter-spacing: .08em; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mk-ig-card small { color: #ffd9bd !important; }
+}
+
+/* ---------- Members: sign in, claims, owner editor, admin ---------- */
+.user-slot { display: inline-flex; align-items: center; min-width: 32px; min-height: 32px; flex: none; }
+.topbar-signin {
+  flex: none; padding: 7px 12px; border-radius: 999px; font-weight: 700; font-size: .88rem; text-decoration: none;
+  color: inherit; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+.topbar-signin:hover { border-color: currentColor; }
+.auth-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 32px 0 56px; }
+.auth-intro { margin: 0; color: var(--muted); text-align: center; max-width: 34rem; }
+.owner-wrap { max-width: 880px; padding-bottom: 48px; }
+.owner-flash { background: color-mix(in srgb, var(--c3) 12%, var(--card)); border-left: 4px solid var(--c3); padding: 10px 14px; border-radius: 6px; }
+.owner-admin { margin: 0 0 8px; }
+.owner-empty, .owner-claim { background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); padding: 16px 18px; }
+.owner-empty h2 { margin-top: 0; }
+.owner-claims { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 12px; }
+.owner-claim-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; justify-content: space-between; }
+.owner-claim-head h2, .owner-claim-head h3 { margin: 0; font-size: 1.15rem; }
+.owner-claim-note, .owner-claim-date, .owner-help { color: var(--muted); }
+.owner-claim-date { font-size: .88rem; margin: 4px 0 0; }
+.owner-claim-reason { border-left: 3px solid var(--rule); padding-left: 10px; }
+.owner-claim-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 12px; }
+.owner-claim-actions .btn.primary { margin-left: 0; }
+.claim-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700;
+  background: color-mix(in srgb, var(--ink) 8%, var(--card)); color: var(--ink);
+}
+.claim-badge.is-pending { background: color-mix(in srgb, var(--ball) 22%, var(--card)); }
+.claim-badge.is-approved { background: color-mix(in srgb, var(--c3) 18%, var(--card)); }
+.claim-badge.is-rejected, .claim-badge.is-revoked { background: color-mix(in srgb, var(--c2) 14%, var(--card)); }
+.btn.danger { border-color: color-mix(in srgb, var(--c2) 60%, var(--rule)); color: var(--c2); }
+@media (prefers-color-scheme: dark) { .btn.danger { color: #ff9aa6; } }
+.owner-release { margin: 0; }
+.owner-release > summary { cursor: pointer; color: var(--muted); font-size: .92rem; padding: 8px 0; }
+.owner-release form { display: grid; gap: 8px; padding: 8px 0 4px; max-width: 32rem; }
+.owner-release form p { margin: 0; color: var(--muted); }
+.owner-release label { display: grid; gap: 4px; font-weight: 600; }
+.owner-release input { font: inherit; padding: 9px 11px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.owner-release .btn { justify-self: start; }
+.owner-section { margin-top: 28px; }
+.owner-section h2 { margin-bottom: 4px; }
+.owner-camps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.owner-camp > details { background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0 16px; }
+.owner-camp > details > summary {
+  cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 0; list-style-position: outside;
+}
+.owner-camp > details[open] > summary { border-bottom: 1px solid var(--rule); margin-bottom: 14px; }
+.owner-camp-title { font-weight: 700; }
+.owner-camp-when { color: var(--muted); font-size: .92rem; }
+.owner-camp-links { margin: 0; }
+.owner-camp .owner-release { padding-bottom: 8px; }
+.f-radios { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.f-radios legend { font-weight: 700; margin-bottom: 4px; padding: 0; }
+.claim-note { background: color-mix(in srgb, var(--ball) 14%, var(--card)); padding: 10px 14px; border-radius: 8px; }
+.claim-cta { margin: 12px 0 0; color: var(--muted); }
+.book-claim { font-size: .88rem; color: var(--muted); margin: 6px 0 0; }
+.verified-mark {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: .88rem;
+  background: color-mix(in srgb, var(--c3) 16%, var(--card)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--c3) 45%, transparent);
+}
+.verified-mark svg { color: var(--c3); }
+@media (prefers-color-scheme: dark) { .verified-mark svg { color: #5fd39b; } }
+.verified-mark.is-small { font-size: .8rem; padding: 2px 8px; }
+.org-about { display: grid; gap: 10px; margin-top: 8px; max-width: 46rem; }
+.org-about > .verified-mark { justify-self: start; }
+.org-about-head { display: flex; align-items: center; gap: 14px; }
+.org-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 10px; background: #fff; border: 1px solid var(--rule); flex: none; }
+.org-tagline { margin: 0; font-weight: 700; font-size: 1.08rem; }
+.org-desc { margin: 0; }
+.org-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.org-facts dt { font-weight: 700; }
+.org-facts dd { margin: 0; }
+.org-contact { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.org-contact .btn.primary { margin-left: 0; }
+.admin-evidence { white-space: pre-line; background: var(--paper); border-radius: 8px; padding: 10px 12px; }
+.admin-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: .92rem; margin: 0; }
+.admin-facts dt { color: var(--muted); }
+.admin-facts dd { margin: 0; overflow-wrap: anywhere; }
+.admin-match { color: var(--c3); font-weight: 700; }
+.admin-nomatch { color: var(--c0); font-weight: 700; }
+.admin-decide { margin-top: 12px; display: grid; gap: 8px; }
+.admin-decide label { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; }
+.admin-decide textarea { font: inherit; padding: 9px 11px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.admin-edits { padding-left: 18px; display: grid; gap: 6px; }
+.admin-fields, .admin-when { color: var(--muted); font-size: .9rem; }
+@media (max-width: 560px) {
+  .admin-facts, .org-facts { grid-template-columns: 1fr; }
+  .admin-facts dt, .org-facts dt { margin-top: 6px; }
 }

@@ -1,4 +1,5 @@
 import { NavMenu } from "@/components/nav-menu";
+import { UserMenu } from "@/components/user-menu";
 import { getGuides, getUpcomingCamps } from "@/lib/data";
 import { MIN_INDEX, TYPES, countryHref, groupBy, organiserHref } from "@/lib/landing";
 import { breadcrumbJsonLd } from "@/lib/seo";
@@ -56,6 +57,7 @@ export function SiteNav({ active }: { active: NavKey }) {
         <a className="topbar-support" href={KOFI_URL} target="_blank" rel="noopener" aria-label="Support Table Tennis Camps on Ko-fi">
           <CupIcon /><span>Support</span>
         </a>
+        <UserMenu />
       </div>
     </nav>
   );
@@ -101,7 +103,7 @@ export async function SiteFooter({ children }: { children?: React.ReactNode }) {
         <p><a href="/about">About Table Tennis Camps</a>: the categories, how to use the filters, and what to do if a camp is missing.</p>
         <p className="support">
           <a className="kofi" href={KOFI_URL} target="_blank" rel="noopener"><CupIcon /><span>Support on Ko-fi</span></a>{" "}
-          Table Tennis Camps is free, with no ads and no accounts. If it saved you some searching, a coffee helps keep it and the other tools I&apos;m building going.
+          Table Tennis Camps is free, with no ads, and you never need an account to find a camp. If it saved you some searching, a coffee helps keep it and the other tools I&apos;m building going.
         </p>
       </div>
     </footer>
