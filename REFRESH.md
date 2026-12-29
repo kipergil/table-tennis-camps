@@ -79,8 +79,12 @@ Manual source groups to check every week (sites that can't be scraped reliably):
    script missed.
 2. **Europe**: B75 International Camp, Hirtshals, Denmark (b75.dk/arrangementer/sommerlejr,
    every July; registration at b75.nemtilmeld.dk). Ping Center GV Hennebont, France
-   (pingcenter-gvhtt.com/stages and its 2026–27 PDF calendar; the booking API can't
-   confirm which weeks run). Urban Table Tennis international camps
+   (pingcenter-gvhtt.com/en/stages): its colour-coded PDF calendar, linked on that page,
+   is the source for the dates, by the owner's decision, although the booking API can't
+   confirm which weeks run. List only the holiday (pink), veterans (brown) and summer
+   (green) weeks, never the routine technical weeks (blue). The 2026–27 ones are already
+   curated (`cur-hennebont-*`); check them against the calendar, add summer 2027 prices
+   once published ("coming soon" in December 2026), and add 2027–28 when it comes out. Urban Table Tennis international camps
    (urbantabletennis.com/en/elite/international-camps). TT Camps Hungary, for Eger
    academy and international camps beyond the summer page. ETTU Eurotalents and
    development camps (ettu.org news). HiTT Malta (hittmalta.mt). TTPOR, Setúbal,
