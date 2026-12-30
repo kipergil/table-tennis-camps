@@ -19,7 +19,7 @@ export async function generateStaticParams() {
 async function load(key: string) {
   const name = (await getKnownNames()).organisers.get(key);
   if (!name) return null;
-  return { name, camps: (await getUpcomingCamps()).filter((c) => c.organiser === name) };
+  return { name, camps: (await getUpcomingCamps()).filter((c) => c.organiser.trim() === name) };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
