@@ -19,7 +19,7 @@ async function load(key: string) {
   const name = (await getKnownNames()).countries.get(key);
   if (!name) return null;
   const all = await getUpcomingCamps();
-  return { name, camps: all.filter((c) => c.country === name), all };
+  return { name, camps: all.filter((c) => c.country.trim() === name), all };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
