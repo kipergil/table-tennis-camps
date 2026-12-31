@@ -2,18 +2,19 @@ import { CampList, Flag, StartingSoon } from "@/components/camp-list";
 import { Breadcrumbs, DataBlob, JsonLd, LEAFLET, LEAFLET_CLUSTER, SiteFooter, SiteNav } from "@/components/chrome";
 import { LegacyScripts } from "@/components/legacy-scripts";
 import { getFeed, getUpcomingCamps, today } from "@/lib/data";
-import { countryHref, groupBy } from "@/lib/landing";
+import { AUDIENCES, REGIONS, SEASONS, facetHref, regionHref, yearOf } from "@/lib/hubs";
+import { TYPES, countryHref, groupBy } from "@/lib/landing";
 import { campListJsonLd, priceLabel, siteJsonLd } from "@/lib/seo";
 
 export type View = "list" | "calendar" | "map";
 
 type Copy = { h1: [string, string]; title: string; tagline: string; path: string; name: string };
 
-function copyFor(n: number, countries: number): Record<View, Copy> {
+function copyFor(n: number, countries: number, year: string): Record<View, Copy> {
   return {
     list: {
       h1: ["Table tennis camps ", "worldwide"],
-      title: "Table Tennis Camps: every upcoming table tennis camp, in one place",
+      title: `Table Tennis Camps${year ? ` ${year}` : ""}: Training Camps & Holidays Worldwide`,
       tagline: `${n} upcoming camps in ${countries} countries, for every age and level: holiday camps, club and adult courses, high-performance training and skills clinics. Free, no account, checked every Friday.`,
       path: "/", name: "Camps",
     },
@@ -43,12 +44,37 @@ const FilterIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
 );
 
+const HOME_LIMIT = 40;
+
+/** Links to every landing page, so visitors and search engines can reach every camp from the home page. */
+function BrowseLinks({ camps }: { camps: Awaited<ReturnType<typeof getUpcomingCamps>> }) {
+  const count = (test: (c: (typeof camps)[number]) => boolean) => camps.filter(test).length;
+  const groups: { h: string; links: { href: string; label: string; n: number }[] }[] = [
+    { h: "By region", links: REGIONS.map((r) => ({ href: regionHref(r), label: r.name, n: count((c) => r.countries.includes(c.country)) })) },
+    { h: "By country", links: groupBy(camps, (c) => c.country).map((g) => ({ href: countryHref(g.name), label: g.name, n: g.count })) },
+    { h: "By type", links: TYPES.map((t) => ({ href: `/types/${t.slug}`, label: t.name, n: count((c) => c.category === t.category) })) },
+    { h: "By season and age", links: [...SEASONS, ...AUDIENCES].map((f) => ({ href: facetHref(f), label: f.short, n: count(f.test) })) },
+  ];
+  return (
+    <nav className="browse-links" aria-labelledby="browse-h">
+      <h2 id="browse-h">Browse all {camps.length} camps</h2>
+      {groups.map((g) => (
+        <div key={g.h}>
+          <h3>{g.h}</h3>
+          <ul>{g.links.filter((l) => l.n > 0).map((l) => <li key={l.href}><a href={l.href}>{l.label}</a> <span>{l.n}</span></li>)}</ul>
+        </div>
+      ))}
+      <p><a href="/de" hrefLang="de" lang="de">Tischtennis-Camps auf Deutsch</a></p>
+    </nav>
+  );
+}
+
 /** The camp list, calendar and map share one page; `view` picks which one shows first. */
 export async function Home({ view }: { view: View }) {
   const [camps, feed] = await Promise.all([getUpcomingCamps(), getFeed()]);
   const t = today();
   const countries = groupBy(camps, (c) => c.country);
-  const COPY = copyFor(camps.length, countries.length);
+  const COPY = copyFor(camps.length, countries.length, yearOf(camps));
   const updated = feed.updated ? `Updated ${fmtUpdated.format(new Date(feed.updated))}` : "";
   // the browser list shows the same short price as the server cards
   const events = { ...feed, events: feed.events.map((e) => ({ ...e, from: priceLabel(e) })) };
@@ -150,7 +176,9 @@ export async function Home({ view }: { view: View }) {
                 </label>
               </div>
               {/* Only the list page sends the full list as HTML; the calendar and map draw from the data below. */}
-              <section id="view-list" hidden={view !== "list"}>{view === "list" ? <CampList camps={camps} today={t} /> : null}</section>
+              {/* The server sends the first camps as HTML; app.js draws the full, filterable list from the data. Every camp is also linked from its country, type and organiser pages. */}
+              <section id="view-list" hidden={view !== "list"}>{view === "list" ? <CampList camps={camps} today={t} limit={HOME_LIMIT} /> : null}</section>
+              {view === "list" ? <BrowseLinks camps={camps} /> : null}
               <section id="view-calendar" hidden={view !== "calendar"} />
               <section id="view-map" hidden={view !== "map"}>
                 <div id="map" role="region" aria-label="Map of camp venues" />

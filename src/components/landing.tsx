@@ -1,9 +1,29 @@
-import { CampList, Flag } from "@/components/camp-list";
+import { CampList, Flag, type Lang } from "@/components/camp-list";
 import { LegacyScripts } from "@/components/legacy-scripts";
 import { Breadcrumbs, type Crumb, JsonLd, type NavKey, SiteFooter, SiteNav, SupportBox } from "@/components/chrome";
 import { type Camp, today } from "@/lib/data";
 import type { Group } from "@/lib/landing";
+import { type Faq, faqJsonLd } from "@/lib/hubs";
 import { campListJsonLd } from "@/lib/seo";
+
+/** Questions and answers built from the listed camps, shown on the page and as FAQPage markup. */
+export function FaqSection({ faq, heading = "Questions about these camps", lang = "en" }: { faq: Faq[]; heading?: string; lang?: Lang }) {
+  if (!faq.length) return null;
+  return (
+    <section className="landing-faq" aria-labelledby="faq-h" lang={lang === "de" ? "de" : undefined}>
+      <JsonLd data={faqJsonLd(faq)} />
+      <h2 id="faq-h">{heading}</h2>
+      <dl>
+        {faq.map((f) => (
+          <div key={f.q}>
+            <dt>{f.q}</dt>
+            <dd>{f.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
 export interface ChipRow {
   label: string;
@@ -43,14 +63,20 @@ export function LandingPage(props: {
   camps: Camp[];
   listName: string;
   after?: React.ReactNode;
+  faq?: Faq[];
+  faqHeading?: string;
+  lang?: Lang;
+  /** Show only the next camps, with a note pointing to the full lists. */
+  limit?: number;
 }) {
-  const { crumbs, h1, flag, intro, about, rows, camps, listName, after } = props;
+  const { crumbs, h1, flag, intro, about, rows, camps, listName, after, faq, faqHeading, lang = "en", limit } = props;
+  const cut = limit && camps.length > limit;
   return (
     <>
       <JsonLd data={campListJsonLd(camps, listName)} />
       <a className="skip-link" href="#content">Skip to the camps</a>
       <header className="site-header"><SiteNav active={props.nav ?? null} /></header>
-      <main id="content" tabIndex={-1}>
+      <main id="content" tabIndex={-1} lang={lang === "de" ? "de" : undefined}>
         <div className="wrap">
           <Breadcrumbs items={crumbs} />
           <header className="landing-head">
@@ -61,8 +87,16 @@ export function LandingPage(props: {
           </header>
           <section className="landing-list" aria-labelledby="list-h">
             <h2 id="list-h" className="visually-hidden">{listName}</h2>
-            <CampList camps={camps} today={today()} />
+            <CampList camps={camps} today={today()} lang={lang} limit={limit} />
+            {cut ? (
+              <p className="list-more">
+                {lang === "de"
+                  ? `Hier stehen die nächsten ${limit} von ${camps.length} Camps. Alle Camps finden Sie über die Länder, Orte und Themen oben.`
+                  : `These are the next ${limit} of ${camps.length} camps. Every camp is listed on its country, town and type pages, linked above.`}
+              </p>
+            ) : null}
           </section>
+          {faq ? <FaqSection faq={faq} heading={faqHeading} lang={lang} /> : null}
           {after}
           <SupportBox />
         </div>

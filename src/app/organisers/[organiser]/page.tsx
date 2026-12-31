@@ -4,6 +4,7 @@ import { LandingPage } from "@/components/landing";
 import { getOrganiserProfiles, getUpcomingCamps } from "@/lib/data";
 import { OrganiserAbout } from "@/components/organiser";
 import { MIN_INDEX, countryHref, getKnownNames, groupBy, introText, organiserHref, typeHref, typeOf } from "@/lib/landing";
+import { yearOf } from "@/lib/hubs";
 import { clip } from "@/lib/seo";
 import { OG_BASE, OG_IMAGE } from "@/lib/site";
 
@@ -25,10 +26,12 @@ async function load(key: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const d = await load((await params).organiser);
   if (!d) return { title: "Organiser not found", robots: { index: false } };
-  const title = `${d.name}: table tennis camps`;
+  const year = yearOf(d.camps);
+  const base = `${d.name} ${/table tennis|tischtennis|tennis de table/i.test(d.name) ? "Camps" : "Table Tennis Camps"}${year ? ` ${year}` : ""}`;
+  const title = d.camps.length > 1 && `${base} (${d.camps.length} camps)`.length <= 60 ? `${base} (${d.camps.length} camps)` : base;
   const description = clip(`Every upcoming table tennis camp by ${d.name}. ${introText(d.camps)}`, 155);
   return {
-    title: d.camps.length ? `${title} (${d.camps.length} upcoming)` : title,
+    title: { absolute: title },
     description,
     alternates: { canonical: organiserHref(d.name) },
     robots: d.camps.length >= MIN_INDEX ? undefined : { index: false, follow: true },

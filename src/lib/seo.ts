@@ -66,13 +66,15 @@ export function rangeShort(c: Pick<Camp, "start" | "end">): string {
 export function campTitle(c: Camp): string {
   const where = c.city || c.area.split(",")[0]?.trim() || c.country;
   const name = where && !c.title.toLowerCase().includes(where.toLowerCase()) ? `${c.title}, ${where}` : c.title;
-  const base = `${name} – ${rangeShort(c)}`;
+  // "Worthing Summer School 2027 – 9–12 Aug" rather than repeating the year
+  const range = c.start.slice(0, 4) === (c.end || c.start).slice(0, 4) && c.title.includes(c.start.slice(0, 4)) ? rangeShort(c).replace(/ \d{4}$/, "") : rangeShort(c);
+  const base = `${name} – ${range}`;
   const full = `${base} · ${SITE_NAME}`;
   if (full.length <= 68) return full;
   if (base.length <= 68) return base;
-  const bare = `${c.title} – ${rangeShort(c)}`;
+  const bare = `${c.title} – ${range}`;
   if (bare.length <= 68) return bare;
-  return `${clip(c.title, 66 - rangeShort(c).length - 3).replace(/[,:;\s]+…$/, "…")} – ${rangeShort(c)}`;
+  return `${clip(c.title, 66 - range.length - 3).replace(/[,:;\s]+…$/, "…")} – ${range}`;
 }
 
 export function clip(text: string, max = 158): string {
@@ -85,7 +87,7 @@ export function campDescription(c: Camp): string {
   const where = [c.city || c.area, c.country].filter(Boolean).join(", ");
   const lead = `${shortDate(c.start)}${days(c) > 1 ? ` to ${shortDate(c.end)}` : ""}${where ? `, ${where}` : ""}.`;
   const by = c.organiser ? ` By ${c.organiser}.` : "";
-  return clip(`${lead}${by} ${c.summary || `${c.category} for table tennis players.`}`);
+  return clip(`${lead}${by} ${c.summary || `${c.category} for table tennis players.`}`, 155);
 }
 
 // ---------- links ----------
@@ -268,7 +270,7 @@ export function campJsonLd(c: Camp, pageUrl: string) {
     ...(upcoming && c.url && price
       ? { offers: { "@type": "Offer", url: c.url, price: price.price, priceCurrency: price.currency, ...(c.price ? { description: c.price } : {}) } }
       : {}),
-    image: [abs(OG_IMAGE.url)],
+    image: [abs(`${campHref(c)}/opengraph-image`), abs(OG_IMAGE.url)],
     ...(c.ages ? { typicalAgeRange: c.ages } : {}),
   };
 }
