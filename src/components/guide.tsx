@@ -15,10 +15,11 @@ export async function GuideView({ g, preview }: { g: Page; preview?: boolean }) 
   // a filter with nothing but a limit just shows the next camps to start
   const everything = !!g.related && Object.keys(g.related).every((k) => k === "limit");
   const updated = g.date_updated ? g.date_updated.slice(0, 10) : null;
+  const de = g.lang === "de";
   return (
     <>
       <JsonLd data={{
-        "@context": "https://schema.org", "@type": "Article", headline: g.title, description: g.description ?? undefined,
+        "@context": "https://schema.org", "@type": "Article", headline: g.title, inLanguage: de ? "de" : "en", description: g.description ?? undefined,
         url: abs(path), mainEntityOfPage: abs(path), image: abs(OG_IMAGE.url),
         ...(g.published_on ? { datePublished: g.published_on } : {}), ...(updated ? { dateModified: updated } : {}),
         author: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
@@ -26,7 +27,7 @@ export async function GuideView({ g, preview }: { g: Page; preview?: boolean }) 
       }} />
       <a className="skip-link" href="#content">Skip to the guide</a>
       <header className="site-header"><SiteNav active={null} /></header>
-      <main id="content" tabIndex={-1}>
+      <main id="content" tabIndex={-1} lang={de ? "de" : undefined}>
         <div className="wrap">
           {preview ? <p className="ended-banner" role="note"><strong>Preview of a draft.</strong> Only people with this link can see it. Set it to published in Directus to put it live.</p> : null}
           <Breadcrumbs items={[{ name: "Camps", path: "/" }, { name: "Guides", path: "/guides" }, { name: g.title, path }]} />
@@ -39,12 +40,15 @@ export async function GuideView({ g, preview }: { g: Page; preview?: boolean }) 
             <div className="prose" dangerouslySetInnerHTML={{ __html: g.body }} />
             {g.related ? (
               <section className="guide-camps" aria-labelledby="gc-h">
-                <h2 id="gc-h">{everything ? "The next camps to start" : matching.length ? `${matching.length} upcoming ${matching.length === 1 ? "camp" : "camps"} that fit` : "Upcoming camps"}</h2>
+                <h2 id="gc-h">{de
+                  ? (matching.length ? `${matching.length} passende ${matching.length === 1 ? "Camp" : "Camps"}` : "Kommende Camps")
+                  : everything ? "The next camps to start" : matching.length ? `${matching.length} upcoming ${matching.length === 1 ? "camp" : "camps"} that fit` : "Upcoming camps"}</h2>
                 {shown.length ? (
                   <>
-                    <p className="month-note">This list updates itself every week as camps are added and finish.</p>
-                    <div className="cards">{shown.map((c) => <CampCard c={c} key={c.id} />)}</div>
-                    {matching.length > shown.length || everything ? <p className="guide-more"><a href="/">See all {all.length} upcoming camps and filter them →</a></p> : null}
+                    <p className="month-note">{de ? "Diese Liste aktualisiert sich jede Woche von selbst." : "This list updates itself every week as camps are added and finish."}</p>
+                    <div className="cards">{shown.map((c) => <CampCard c={c} lang={de ? "de" : "en"} key={c.id} />)}</div>
+                    {de ? <p className="guide-more"><a href="/de">Alle Tischtennis-Camps in Deutschland, Österreich und der Schweiz →</a></p>
+                      : matching.length > shown.length || everything ? <p className="guide-more"><a href="/">See all {all.length} upcoming camps and filter them →</a></p> : null}
                   </>
                 ) : (
                   <p className="empty">No camps listed for this right now. New camps are added every Friday: <a href="/">see every upcoming camp</a>.</p>

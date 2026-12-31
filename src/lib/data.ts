@@ -42,6 +42,8 @@ export interface Page {
   slug: string;
   title: string;
   kind?: "page" | "guide" | null;
+  /** Language of the text; German guides render with German labels. */
+  lang?: "en" | "de" | null;
   published_on?: string | null;
   description: string | null;
   body: string;
@@ -188,7 +190,7 @@ export const getGuides = cache(async (): Promise<Page[]> => {
   const rows = await directus.request(
     readItems("ttc_pages", {
       filter: { kind: { _eq: "guide" }, status: { _eq: "published" } },
-      fields: ["slug", "title", "description", "published_on", "date_updated", "related"],
+      fields: ["slug", "title", "description", "published_on", "date_updated", "related", "lang"],
       sort: ["-published_on", "title"],
       limit: -1,
     }),

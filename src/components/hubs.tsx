@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type ChipRow, LandingPage } from "@/components/landing";
-import { type Camp, getUpcomingCamps } from "@/lib/data";
+import { type Camp, getGuides, getUpcomingCamps } from "@/lib/data";
 import {
   AUDIENCES, FACETS, type Facet, REGIONS, SEASONS, cityFacet, countrySubHref, countrySubs, deSlug, facetByDeSlug, facetBySlug,
   facetHref, faqDe, faqEn, getKnownCities, hubTitle, minIndex, regionHref, regionOf, theName, titleCase, yearOf,
@@ -301,6 +301,7 @@ function deRows(topics: DeTopic[], current?: string): ChipRow[] {
 
 export async function DeHomePage() {
   const { camps, topics } = await deHomeData();
+  const guides = (await getGuides()).filter((g) => g.lang === "de");
   const year = yearOf(camps);
   return (
     <LandingPage
@@ -314,7 +315,17 @@ export async function DeHomePage() {
       limit={BROAD_LIMIT}
       faq={faqDe(camps, "in Deutschland, Österreich und der Schweiz")}
       faqHeading="Häufige Fragen"
-      after={<EnglishLink href="/" text="All table tennis camps worldwide, in English" />}
+      after={
+        <>
+          {guides.length ? (
+            <section className="landing-more">
+              <h2>Ratgeber</h2>
+              <ul>{guides.map((g) => <li key={g.slug}><a href={`/guides/${g.slug}`}>{g.title}</a></li>)}</ul>
+            </section>
+          ) : null}
+          <EnglishLink href="/" text="All table tennis camps worldwide, in English" />
+        </>
+      }
     />
   );
 }

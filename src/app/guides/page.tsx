@@ -39,7 +39,7 @@ export default async function Guides() {
             <ul className="guide-list">
               {guides.map((g) => (
                 <li key={g.slug}>
-                  <a href={`/guides/${g.slug}`}>{g.title}</a>
+                  <a href={`/guides/${g.slug}`} lang={g.lang === "de" ? "de" : undefined}>{g.title}</a>
                   {g.description ? <p>{g.description}</p> : null}
                   {g.published_on ? <span className="guide-date">{longDate(g.published_on)}</span> : null}
                 </li>
