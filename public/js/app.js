@@ -293,7 +293,20 @@
   function monthHead(label, n, id) {
     return '<h3 class="month-head"' + (id ? ' id="' + id + '"' : "") + '>' + label + '<span class="month-count">' + n + '</span></h3>';
   }
-  function cards(list) { return '<div class="cards">' + list.map(C.cardHTML).join("") + '</div>'; }
+  // the list shows PAGE camps at first, then PAGE more per "Show more"; a new filter starts again from PAGE
+  var PAGE = 24, shown = PAGE, shownKey = "", budget = Infinity;
+  function cards(list) {
+    var part = list.slice(0, Math.max(0, budget));
+    budget -= part.length;
+    return '<div class="cards">' + part.map(C.cardHTML).join("") + '</div>';
+  }
+  function section(attrs, head, list) { return budget > 0 ? '<section class="month"' + attrs + '>' + head + cards(list) + '</section>' : ""; }
+  function moreHTML(total) {
+    if (total <= shown) return "";
+    var left = total - shown, next = Math.min(PAGE, left);
+    return '<div class="list-more-btn"><p class="list-more-count" aria-live="polite">Showing ' + shown + ' of ' + total + ' camps</p>' +
+      '<button type="button" class="btn primary" data-more="1">Show ' + next + ' more ' + (next === 1 ? "camp" : "camps") + '</button></div>';
+  }
 
   // newest listings first, under the day they were added; camps added together run soonest first
   function recentHTML(list) {
@@ -302,12 +315,15 @@
     return Object.keys(groups).sort().reverse().map(function (k, i) {
       var label = k ? "Added " + rangeText(parseD(k), parseD(k)) : "Added earlier";
       groups[k].sort(function (a, b) { return a._s - b._s; });
-      return '<section class="month" aria-label="' + label + '">' + monthHead(label, groups[k].length) + cards(groups[k]) + '</section>' +
-        (i === 0 ? C.supportBoxHTML() : "");
-    }).join("");
+      return section(' aria-label="' + label + '"', monthHead(label, groups[k].length), groups[k]) +
+        (i === 0 && budget > 0 ? C.supportBoxHTML() : "");
+    }).join("") + moreHTML(list.length);
   }
   function renderList(list) {
     var box = document.getElementById("view-list");
+    var key = JSON.stringify([state.when, state.cat, state.country, state.city, state.who, state.level, state.stay, state.saved, state.sort, state.q, state.m]);
+    if (key !== shownKey) { shownKey = key; shown = PAGE; }
+    budget = shown;
     if (!list.length) { box.innerHTML = emptyHTML(); return; }
     var h = "";
     if (state.sort === "new") { box.innerHTML = recentHTML(list); return; }
@@ -315,9 +331,9 @@
       var sorted = list.slice().sort(function (a, b) {
         return (state.sort === "short" ? a._days - b._days : b._days - a._days) || a._s - b._s;
       });
-      h = '<section class="month" aria-label="' + (state.sort === "short" ? "Shortest first" : "Longest first") + '">' + cards(sorted.slice(0, 12)) + '</section>' +
-        C.supportBoxHTML() + (sorted.length > 12 ? '<section class="month" aria-label="More camps">' + cards(sorted.slice(12)) + '</section>' : "");
-      box.innerHTML = h;
+      h = section(' aria-label="' + (state.sort === "short" ? "Shortest first" : "Longest first") + '"', "", sorted.slice(0, 12)) +
+        C.supportBoxHTML() + (sorted.length > 12 ? section(' aria-label="More camps"', "", sorted.slice(12)) : "");
+      box.innerHTML = h + moreHTML(sorted.length);
       return;
     }
     var running = [], groups = {}, order = [];
@@ -334,17 +350,18 @@
       var d = parseD(k + "-01");
       var label = MONTHS[d.getMonth()] + " " + d.getFullYear();
       groups[k].sort(function (a, b) { return a._s - b._s; });
-      h += '<section class="month" aria-label="' + label + '">' + monthHead(label, groups[k].length) + cards(groups[k]) + '</section>';
+      if (budget <= 0) return;
+      h += section(' aria-label="' + label + '"', monthHead(label, groups[k].length), groups[k]);
       if (i + 1 === boxAt) h += C.supportBoxHTML();
       if (i + 1 === shareAt) h += listShareBox();
     });
     if (!order.length) h += C.supportBoxHTML();
-    if (running.length) {
+    if (running.length && budget > 0) {
       h += '<section class="month long-strip" aria-labelledby="long-h">' + monthHead("Already running", running.length, "long-h") +
         '<p class="month-note">Longer camps that have started and still take bookings for the remaining days or the next intake.</p>' +
         cards(running) + '</section>';
     }
-    box.innerHTML = h;
+    box.innerHTML = h + moreHTML(list.length);
   }
 
   function emptyHTML() {
@@ -586,6 +603,15 @@
     state.stay = ""; state.saved = ""; state.q = ""; state.m = ""; qInput.value = "";
   }
 
+  document.getElementById("view-list").addEventListener("click", function (ev) {
+    if (!ev.target.closest("[data-more]")) return;
+    var from = shown;
+    shown += PAGE;
+    renderList(filtered());
+    var next = document.querySelectorAll("#view-list .card")[from];
+    var link = next && next.querySelector(".card-title a");
+    if (link) link.focus({ preventScroll: false });
+  });
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest("button, a");
     if (!t) return;
