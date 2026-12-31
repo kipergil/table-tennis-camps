@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "shipfound": {
+      "source": {
+        "source": "github",
+        "repo": "shipfound/shipfound"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "shipfound@shipfound": true
+  }
+}
