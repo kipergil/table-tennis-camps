@@ -238,6 +238,7 @@ const COLLECTIONS: CollectionDef[] = [
       field("published_on", "date", { width: "half", note: "Guides: the date shown on the article" }),
       field("description", "text", { note: "Meta description for search results (about 150 characters)" }),
       { ...field("body", "text"), meta: { interface: "input-rich-text-html", note: "Page content" } },
+      field("lang", "string", { default: "en", choices: choices("en", "de"), width: "half", note: "Language of the text: en (English) or de (German)" }),
       field("related", "json", {
         note: 'Guides: which upcoming camps to list under the article, e.g. {"countries":["Germany"],"categories":["Holiday camp"],"from":"2027-06-01","to":"2027-08-31","who":"kids"}',
       }),

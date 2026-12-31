@@ -237,9 +237,29 @@ curl -s https://www.tabletenniscamps.com/data/events.json | python3 -c "import j
 The `feed:` log line gives the number of live camps; it should be similar to last
 week's. The live count catches up within 15 minutes.
 
+### 5a. Tell search engines what changed
+
+About 15 minutes after the sync (once the pages have refreshed), ping IndexNow so Bing and other engines
+re-crawl the changed camp pages and hubs (Google reads the sitemap on its own):
+
+```bash
+python3 scripts/indexnow.py          # 200 or 202 means accepted
+```
+
+Then count the indexable pages for the report:
+
+```bash
+curl -s https://www.tabletenniscamps.com/sitemap.xml | grep -c "<loc>"
+```
+
+Landing pages (regions, seasons, adults and kids, country combinations, towns and the German `/de` pages)
+appear and disappear from the sitemap on their own as camps are added and finish; titles roll over to the
+next year on their own too. Nothing to edit by hand. Never delete a page: an empty one stays up with
+`noindex`.
+
 ## 6. Report
 
 There is nothing to commit or push. End with a short report: camps added, updated
 and archived, submissions added or rejected, how many submissions are still
-`pending` for the owner, the published count, and any source that failed or needs
-a look.
+`pending` for the owner, the published count, the sitemap count and IndexNow result,
+and any source that failed or needs a look.
