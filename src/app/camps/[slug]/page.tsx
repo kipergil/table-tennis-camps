@@ -7,12 +7,13 @@ import {
 import { LegacyScripts } from "@/components/legacy-scripts";
 import { type Camp, getCampBySlug, getUpcomingCamps, isUpcoming, today, getOrganiserProfiles } from "@/lib/data";
 import { VerifiedMark } from "@/components/organiser";
+import { SEASONS, countrySubHref, countrySubs, facetHref } from "@/lib/hubs";
 import { countryHref, organiserHref, rangeLong, season, seriesOf, typeHref, typeOf } from "@/lib/landing";
 import {
   campDescription, campHref, campJsonLd, campTitle, days, gcalLink, hostOf, longDate, mapsLink, money, parsePrice, placeText,
   rangeShort, slug, whenText, withUtm,
 } from "@/lib/seo";
-import { OG_BASE, OG_IMAGE, abs } from "@/lib/site";
+import { OG_BASE, abs } from "@/lib/site";
 
 export const revalidate = 900; // seconds
 export const dynamicParams = true; // archived camps are rendered on first visit, then cached
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: { absolute: campTitle(c) },
     description,
     alternates: { canonical: campHref(c) },
-    openGraph: { ...OG_BASE, url: campHref(c), title: c.title, description, images: [OG_IMAGE] },
+    // the share image comes from opengraph-image.tsx next to this page
+    openGraph: { ...OG_BASE, url: campHref(c), title: c.title, description },
     twitter: { card: "summary_large_image", title: c.title, description },
   };
 }
@@ -92,6 +94,10 @@ export default async function CampPage({ params }: Props) {
   const orgKey = c.organiser ? slug(c.organiser) : "";
   const verified = orgKey ? Boolean((await getOrganiserProfiles()).get(orgKey)?.verified) : false;
 
+  // links up to the town and season pages, when they exist
+  const townSub = c.city ? countrySubs(c.country, all).find((s) => s.facet.kind === "city" && s.facet.short === c.city.trim()) : undefined;
+  const townHref = townSub ? countrySubHref(c.country, townSub.facet) : "";
+  const seasonFacet = SEASONS.find((f) => f.test(c));
   const facts: [string, React.ReactNode][] = [
     ["Dates", whenText(c)],
     ["Duration", n === 1 ? "1 day" : `${n} days`],
@@ -101,6 +107,7 @@ export default async function CampPage({ params }: Props) {
     ["Level", c.level],
     ["Stay", c.residential ? "Overnight stay included or available" : ""],
     ["Format", c.online ? "Online" : ""],
+    ["Season", seasonFacet && upcoming ? <a href={facetHref(seasonFacet)} key="s">{seasonFacet.en}</a> : ""],
     ["Type", <a href={typeHref(c.category)} key="t">{type?.name ?? c.category}</a>],
     ["Organiser", c.organiser ? <a href={organiserHref(c.organiser)} key="o">{c.organiser}</a> : ""],
     ["Venue", venueText(c)],
@@ -121,6 +128,7 @@ export default async function CampPage({ params }: Props) {
             items={[
               { name: "Camps", path: "/" },
               ...(c.country ? [{ name: c.country, path: countryHref(c.country) }] : []),
+              ...(townHref ? [{ name: c.city.trim(), path: townHref }] : []),
               { name: c.title, path: campHref(c) },
             ]}
           />

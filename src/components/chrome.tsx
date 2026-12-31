@@ -2,6 +2,7 @@ import { NavMenu } from "@/components/nav-menu";
 import { UserMenu } from "@/components/user-menu";
 import { getGuides, getUpcomingCamps } from "@/lib/data";
 import { MIN_INDEX, TYPES, countryHref, groupBy, organiserHref } from "@/lib/landing";
+import { AUDIENCES, REGIONS, regionHref } from "@/lib/hubs";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { KOFI_URL, safeJson } from "@/lib/site";
 
@@ -74,11 +75,20 @@ export async function SiteFooter({ children }: { children?: React.ReactNode }) {
         <nav className="foot-links" aria-label="Browse camps">
           <div>
             <h2>By country</h2>
-            <ul>{countries.map((g) => <li key={g.slug}><a href={countryHref(g.name)}>{g.name}</a></li>)}<li><a href="/countries">All countries</a></li></ul>
+            <ul>
+              {countries.map((g) => <li key={g.slug}><a href={countryHref(g.name)}>{g.name}</a></li>)}
+              {REGIONS.filter((r) => camps.filter((c) => r.countries.includes(c.country)).length >= MIN_INDEX).map((r) => <li key={r.slug}><a href={regionHref(r)}>{r.name}</a></li>)}
+              <li><a href="/countries">All countries</a></li>
+              <li><a href="/de" hrefLang="de" lang="de">Auf Deutsch</a></li>
+            </ul>
           </div>
           <div>
-            <h2>By type</h2>
-            <ul>{TYPES.map((t) => <li key={t.slug}><a href={`/types/${t.slug}`}>{t.name}</a></li>)}</ul>
+            <h2>By type and season</h2>
+            <ul>
+              {TYPES.map((t) => <li key={t.slug}><a href={`/types/${t.slug}`}>{t.name}</a></li>)}
+              {AUDIENCES.map((f) => <li key={f.slug}><a href={`/${f.slug}`}>Camps {f.short.toLowerCase()}</a></li>)}
+              <li><a href="/seasons">Summer, Easter and holiday camps</a></li>
+            </ul>
           </div>
           <div>
             <h2>By organiser</h2>

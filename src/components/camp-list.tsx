@@ -8,6 +8,30 @@ const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", 
 const fmtWd = fmt({ weekday: "short" });
 const fmtMon = fmt({ month: "short" });
 const fmtMonthYear = fmt({ month: "long", year: "numeric" });
+const deFmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("de-DE", { ...o, timeZone: "UTC" });
+const deWd = deFmt({ weekday: "short" });
+const deMon = deFmt({ month: "short" });
+const deMonthYear = deFmt({ month: "long", year: "numeric" });
+
+export type Lang = "en" | "de";
+
+/** German names of the camp types, for /de pages. */
+export const CATEGORY_DE: Record<string, string> = {
+  "Holiday camp": "Feriencamp", "Adult & club camp": "Erwachsene & Verein", "High-performance camp": "Leistungscamp",
+  "Residential camp": "Mit Übernachtung", "Skills clinic": "Lehrgang",
+};
+
+/** "Fr. 8. Jan. bis So. 10. Jan., 3 Tage". */
+function cardWhenDe(c: Pick<Camp, "start" | "end">): string {
+  const s = parseDay(c.start), e = parseDay(c.end || c.start), n = days(c), y = new Date().getUTCFullYear();
+  const f = (d: Date) => `${deWd.format(d)} ${d.getUTCDate()}. ${deMon.format(d)}${d.getUTCFullYear() !== y ? ` ${d.getUTCFullYear()}` : ""}`;
+  return n === 1 ? f(s) : `${f(s)} bis ${f(e)}, ${n} Tage`;
+}
+
+/** Card price in German: "ab 70 €", "75 € pro Tag". */
+function priceDe(label: string): string {
+  return label.replace(/^From /, "ab ").replace(/ a day$/, " pro Tag");
+}
 
 export const catClass = (c: Pick<Camp, "category">) => `cat-${Math.max(0, CATEGORIES.indexOf(c.category))}`;
 
@@ -43,33 +67,34 @@ export function cardWhen(c: Pick<Camp, "start" | "end">): string {
 }
 
 /** One camp: date block, organiser, title, key facts, type, Save and Details. app.js draws the same markup. */
-export function CampCard({ c }: { c: Camp }) {
+export function CampCard({ c, lang = "en" }: { c: Camp; lang?: Lang }) {
   const s = parseDay(c.start);
+  const de = lang === "de";
   const place = [c.city, c.country].filter(Boolean).join(", ") || placeText(c);
-  const from = priceLabel(c);
+  const from = de ? priceDe(priceLabel(c)) : priceLabel(c);
   return (
     <article className={`card ${catClass(c)}`}>
       <div className="card-date" aria-hidden="true">
-        <span className="cd-wd">{fmtWd.format(s)}</span><span className="cd-day">{s.getUTCDate()}</span><span className="cd-mon">{fmtMon.format(s)}</span>
+        <span className="cd-wd">{(de ? deWd : fmtWd).format(s)}</span><span className="cd-day">{s.getUTCDate()}</span><span className="cd-mon">{(de ? deMon : fmtMon).format(s)}</span>
       </div>
       <div className="card-body">
         <OrgLink organiser={c.organiser} />
         <h3 className="card-title"><a href={campHref(c)}>{c.title}</a></h3>
-        <p className="card-when">{cardWhen(c)}{c.time ? `, from ${c.time}` : ""}</p>
+        <p className="card-when">{de ? cardWhenDe(c) : cardWhen(c)}{c.time ? (de ? `, ab ${c.time} Uhr` : `, from ${c.time}`) : ""}</p>
         <ul className="card-facts">
           {place ? <li className="f-place"><Flag country={c.country} /><span>{place}</span></li> : null}
           {c.online ? <li>Online</li> : null}
           {c.ages ? <li>{c.ages}</li> : null}
           {c.level ? <li>{c.level}</li> : null}
           {from ? <li className="f-price">{from}</li> : null}
-          {c.residential ? <li>Overnight stay</li> : null}
+          {c.residential ? <li>{de ? "Mit Übernachtung" : "Overnight stay"}</li> : null}
         </ul>
       </div>
       <div className="card-side">
-        <span className="tag">{c.category}</span>
+        <span className="tag">{de ? CATEGORY_DE[c.category] ?? c.category : c.category}</span>
         <div className="card-actions">
-          <button type="button" className="save-btn" data-save={c.id} aria-pressed="false" aria-label={`Save ${c.title}`}>
-            <HeartIcon /><span className="save-text" aria-hidden="true">Save</span>
+          <button type="button" className="save-btn" data-save={c.id} aria-pressed="false" aria-label={`${de ? "Merken:" : "Save"} ${c.title}`}>
+            <HeartIcon /><span className="save-text" aria-hidden="true">{de ? "Merken" : "Save"}</span>
           </button>
           <a className="btn primary" href={campHref(c)} aria-label={`Details: ${c.title}`}>Details<ArrowIcon /></a>
         </div>
@@ -83,10 +108,12 @@ export function CampCard({ c }: { c: Camp }) {
  * Search engines and visitors without JavaScript get every camp and a link to its page; on the home page
  * app.js replaces it with the filterable list once it loads.
  */
-export function CampList({ camps, today }: { camps: Camp[]; today: string }) {
+export function CampList({ camps, today, lang = "en", limit }: { camps: Camp[]; today: string; lang?: Lang; limit?: number }) {
+  const de = lang === "de";
   if (!camps.length) {
-    return <div className="empty"><p>No upcoming camps right now. New camps are added every Friday.</p></div>;
+    return <div className="empty"><p>{de ? "Gerade sind hier keine kommenden Camps eingetragen. Neue Camps kommen jede Woche hinzu." : "No upcoming camps right now. New camps are added every Friday."}</p></div>;
   }
+  if (limit && camps.length > limit) camps = camps.slice(0, limit);
   const running = camps.filter((c) => days(c) >= 2 && c.start < today);
   const rest = camps.filter((c) => !running.includes(c));
   const groups = new Map<string, Camp[]>();
@@ -94,19 +121,19 @@ export function CampList({ camps, today }: { camps: Camp[]; today: string }) {
   return (
     <>
       {[...groups].map(([m, list]) => {
-        const label = fmtMonthYear.format(parseDay(`${m}-01`));
+        const label = (de ? deMonthYear : fmtMonthYear).format(parseDay(`${m}-01`));
         return (
           <section className="month" aria-label={label} key={m}>
             <h3 className="month-head">{label}<span className="month-count">{list.length}</span></h3>
-            <div className="cards">{list.map((c) => <CampCard c={c} key={c.id} />)}</div>
+            <div className="cards">{list.map((c) => <CampCard c={c} lang={lang} key={c.id} />)}</div>
           </section>
         );
       })}
       {running.length ? (
         <section className="month long-strip" aria-labelledby="long-h">
-          <h3 className="month-head" id="long-h">Already running<span className="month-count">{running.length}</span></h3>
-          <p className="month-note">Longer camps that have started and still take bookings for the remaining days or the next intake.</p>
-          <div className="cards">{running.map((c) => <CampCard c={c} key={c.id} />)}</div>
+          <h3 className="month-head" id="long-h">{de ? "Läuft bereits" : "Already running"}<span className="month-count">{running.length}</span></h3>
+          <p className="month-note">{de ? "Längere Camps, die schon begonnen haben und noch Anmeldungen für die restlichen Tage oder den nächsten Termin annehmen." : "Longer camps that have started and still take bookings for the remaining days or the next intake."}</p>
+          <div className="cards">{running.map((c) => <CampCard c={c} lang={lang} key={c.id} />)}</div>
         </section>
       ) : null}
     </>
