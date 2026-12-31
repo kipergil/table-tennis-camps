@@ -269,6 +269,7 @@
       b.setAttribute("aria-pressed", String(on));
       var t = b.querySelector(".save-text");
       if (t) t.textContent = on ? "Saved" : "Save";
+      if (b.title) b.title = on ? "Saved" : "Save";
     });
   }
   document.addEventListener("click", function (ev) {
@@ -290,33 +291,36 @@
     var yr = en.getFullYear() !== y || s.getFullYear() !== en.getFullYear();
     return f(s, yr && s.getFullYear() !== en.getFullYear()) + " to " + f(en, yr) + ", " + e._days + " days";
   }
+  function cardWhenShort(e) {
+    var s = e._s, en = e._e, n = e._days, m = function (d) { return MONTHS[d.getMonth()].slice(0, 3); };
+    var r = n === 1 ? s.getDate() + " " + m(s)
+      : s.getMonth() === en.getMonth() && s.getFullYear() === en.getFullYear() ? s.getDate() + "–" + en.getDate() + " " + m(en)
+      : s.getDate() + " " + m(s) + " – " + en.getDate() + " " + m(en);
+    return r + ", " + n + (n === 1 ? " day" : " days");
+  }
   function cardHTML(e) {
     var place = [e.city, e.country].filter(Boolean).join(", ") || placeText(e);
     var facts = [];
     if (place) facts.push('<li class="f-place">' + flag(e.country) + '<span>' + esc(place) + '</span></li>');
-    if (e.online) facts.push("<li>Online</li>");
-    if (e.ages) facts.push("<li>" + esc(e.ages) + "</li>");
-    if (e.level) facts.push("<li>" + esc(e.level) + "</li>");
+    facts.push('<li class="f-when"><span class="visually-hidden">' + esc(cardWhen(e)) + '</span><span aria-hidden="true">' + esc(cardWhenShort(e)) + '</span></li>');
     if (e.from) facts.push('<li class="f-price">' + esc(e.from) + "</li>");
-    if (e.residential) facts.push("<li>Overnight stay</li>");
-    var url = detailsURL(e);
+    var url = detailsURL(e), saved = isSaved(e.id);
     return '<article class="card cat-' + e._cat + '">' +
       '<div class="card-date" aria-hidden="true"><span class="cd-wd">' + SHORT_WD[e._s.getDay()] + '</span><span class="cd-day">' + e._s.getDate() +
         '</span><span class="cd-mon">' + MONTHS[e._s.getMonth()].slice(0, 3) + '</span></div>' +
       '<div class="card-body">' +
-        (e.organiser ? '<p class="row-org"><a class="org-btn" href="/organisers/' + slug(e.organiser) + '" title="All camps by ' + esc(e.organiser) + '">' + ICON.org +
-          '<span class="visually-hidden">Organiser: </span><span>' + esc(e.organiser) + '</span></a></p>' : "") +
+        '<div class="card-meta">' +
+          (e.organiser ? '<p class="row-org"><a class="org-btn" href="/organisers/' + slug(e.organiser) + '" title="All camps by ' + esc(e.organiser) + '">' + ICON.org +
+            '<span class="visually-hidden">Organiser: </span><span>' + esc(e.organiser) + '</span></a></p>' : "") +
+          '<span class="card-cat"><span class="visually-hidden">Type: </span>' + esc(e.category) + '</span>' +
+        '</div>' +
         '<h3 class="card-title"><a href="' + esc(url) + '">' + esc(e.title) + '</a></h3>' +
-        '<p class="card-when">' + esc(cardWhen(e)) + (e.time ? ", from " + esc(e.time) : "") + '</p>' +
-        (facts.length ? '<ul class="card-facts">' + facts.join("") + '</ul>' : "") +
+        '<ul class="card-facts">' + facts.join("") + '</ul>' +
       '</div>' +
       '<div class="card-side">' +
-        '<span class="tag">' + esc(e.category) + '</span>' +
-        '<div class="card-actions">' +
-          '<button type="button" class="save-btn" data-save="' + esc(e.id) + '" aria-pressed="' + isSaved(e.id) + '" aria-label="Save ' + esc(e.title) + '">' +
-            ICON.heart + '<span class="save-text" aria-hidden="true">' + (isSaved(e.id) ? "Saved" : "Save") + '</span></button>' +
-          '<a class="btn primary" href="' + esc(url) + '" aria-label="Details: ' + esc(e.title) + '">Details' + ICON.arrow + '</a>' +
-        '</div>' +
+        '<button type="button" class="save-btn" data-save="' + esc(e.id) + '" aria-pressed="' + saved + '" aria-label="Save ' + esc(e.title) + '" title="' + (saved ? "Saved" : "Save") + '">' +
+          ICON.heart + '<span class="save-text visually-hidden">' + (saved ? "Saved" : "Save") + '</span></button>' +
+        '<a class="btn primary" href="' + esc(url) + '" aria-label="Details: ' + esc(e.title) + '">Details' + ICON.arrow + '</a>' +
       '</div>' +
     '</article>';
   }

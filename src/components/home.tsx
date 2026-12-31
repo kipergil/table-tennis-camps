@@ -44,7 +44,7 @@ const FilterIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
 );
 
-const HOME_LIMIT = 40;
+const HOME_LIMIT = 24;
 
 /** Links to every landing page, so visitors and search engines can reach every camp from the home page. */
 function BrowseLinks({ camps }: { camps: Awaited<ReturnType<typeof getUpcomingCamps>> }) {

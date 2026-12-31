@@ -66,6 +66,16 @@ export function cardWhen(c: Pick<Camp, "start" | "end">): string {
   return `${f(s, yr && s.getUTCFullYear() !== e.getUTCFullYear())} to ${f(e, yr)}, ${n} days`;
 }
 
+/** Short dates for cards ("2–3 Jan, 2 days", "30 Dec – 2 Jan, 4 days"); the month heading gives the year. */
+export function cardWhenShort(c: Pick<Camp, "start" | "end">, de = false): string {
+  const s = parseDay(c.start), e = parseDay(c.end || c.start), n = days(c), mon = de ? deMon : fmtMon;
+  const d = (x: Date) => `${x.getUTCDate()}${de ? "." : ""}`;
+  const range = n === 1 ? `${d(s)} ${mon.format(s)}`
+    : s.getUTCMonth() === e.getUTCMonth() && s.getUTCFullYear() === e.getUTCFullYear() ? `${d(s)}–${d(e)} ${mon.format(e)}`
+    : `${d(s)} ${mon.format(s)} – ${d(e)} ${mon.format(e)}`;
+  return `${range}, ${n} ${de ? (n === 1 ? "Tag" : "Tage") : n === 1 ? "day" : "days"}`;
+}
+
 /** One camp: date block, organiser, title, key facts, type, Save and Details. app.js draws the same markup. */
 export function CampCard({ c, lang = "en" }: { c: Camp; lang?: Lang }) {
   const s = parseDay(c.start);
@@ -78,26 +88,22 @@ export function CampCard({ c, lang = "en" }: { c: Camp; lang?: Lang }) {
         <span className="cd-wd">{(de ? deWd : fmtWd).format(s)}</span><span className="cd-day">{s.getUTCDate()}</span><span className="cd-mon">{(de ? deMon : fmtMon).format(s)}</span>
       </div>
       <div className="card-body">
-        <OrgLink organiser={c.organiser} />
+        <div className="card-meta">
+          <OrgLink organiser={c.organiser} />
+          <span className="card-cat"><span className="visually-hidden">{de ? "Art: " : "Type: "}</span>{de ? CATEGORY_DE[c.category] ?? c.category : c.category}</span>
+        </div>
         <h3 className="card-title"><a href={campHref(c)}>{c.title}</a></h3>
-        <p className="card-when">{de ? cardWhenDe(c) : cardWhen(c)}{c.time ? (de ? `, ab ${c.time} Uhr` : `, from ${c.time}`) : ""}</p>
         <ul className="card-facts">
           {place ? <li className="f-place"><Flag country={c.country} /><span>{place}</span></li> : null}
-          {c.online ? <li>Online</li> : null}
-          {c.ages ? <li>{c.ages}</li> : null}
-          {c.level ? <li>{c.level}</li> : null}
+          <li className="f-when"><span className="visually-hidden">{de ? cardWhenDe(c) : cardWhen(c)}</span><span aria-hidden="true">{cardWhenShort(c, de)}</span></li>
           {from ? <li className="f-price">{from}</li> : null}
-          {c.residential ? <li>{de ? "Mit Übernachtung" : "Overnight stay"}</li> : null}
         </ul>
       </div>
       <div className="card-side">
-        <span className="tag">{de ? CATEGORY_DE[c.category] ?? c.category : c.category}</span>
-        <div className="card-actions">
-          <button type="button" className="save-btn" data-save={c.id} aria-pressed="false" aria-label={`${de ? "Merken:" : "Save"} ${c.title}`}>
-            <HeartIcon /><span className="save-text" aria-hidden="true">{de ? "Merken" : "Save"}</span>
-          </button>
-          <a className="btn primary" href={campHref(c)} aria-label={`Details: ${c.title}`}>Details<ArrowIcon /></a>
-        </div>
+        <button type="button" className="save-btn" data-save={c.id} aria-pressed="false" aria-label={`${de ? "Merken:" : "Save"} ${c.title}`} title={de ? "Merken" : "Save"}>
+          <HeartIcon /><span className="save-text visually-hidden">{de ? "Merken" : "Save"}</span>
+        </button>
+        <a className="btn primary" href={campHref(c)} aria-label={`Details: ${c.title}`}>Details<ArrowIcon /></a>
       </div>
     </article>
   );
