@@ -1,9 +1,10 @@
 import { NavMenu } from "@/components/nav-menu";
 import { UserMenu } from "@/components/user-menu";
-import { getGuides, getUpcomingCamps } from "@/lib/data";
+import { CATEGORIES, getGuides, getUpcomingCamps } from "@/lib/data";
 import { MIN_INDEX, TYPES, countryHref, groupBy, organiserHref } from "@/lib/landing";
 import { AUDIENCES, REGIONS, regionHref } from "@/lib/hubs";
 import { breadcrumbJsonLd } from "@/lib/seo";
+import { COUNTRY_CODES } from "@/lib/flags";
 import { KOFI_URL, safeJson } from "@/lib/site";
 
 type Svg = { className?: string };
@@ -65,58 +66,87 @@ export function SiteNav({ active }: { active: NavKey }) {
 }
 
 /** Footer: link lists to the country, type and organiser pages (internal links for visitors and search engines). */
+const footFlag = (country: string) => {
+  const code = COUNTRY_CODES[country];
+  return code ? <span className={`fi fi-${code} flag`} aria-hidden="true" /> : <span className="foot-dot" aria-hidden="true" />;
+};
+
 export async function SiteFooter({ children }: { children?: React.ReactNode }) {
   const [camps, guides] = await Promise.all([getUpcomingCamps(), getGuides()]);
   const countries = groupBy(camps, (c) => c.country).filter((g) => g.count >= MIN_INDEX);
   const organisers = groupBy(camps, (c) => c.organiser).filter((g) => g.count >= MIN_INDEX);
+  const regions = REGIONS.filter((r) => camps.filter((c) => r.countries.includes(c.country)).length >= MIN_INDEX);
+  const year = new Date().getFullYear();
+  const col = (id: string, title: string, items: React.ReactNode, more?: { href: string; text: string }) => (
+    <section className="foot-col" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <ul>
+        {items}
+        {more ? <li className="foot-more"><a href={more.href}>{more.text} <span aria-hidden="true">→</span></a></li> : null}
+      </ul>
+    </section>
+  );
   return (
     <footer className="site-foot">
-      <div className="wrap">
-        <nav className="foot-links" aria-label="Browse camps">
-          <div>
-            <h2>By country</h2>
-            <ul>
-              {countries.map((g) => <li key={g.slug}><a href={countryHref(g.name)}>{g.name}</a></li>)}
-              {REGIONS.filter((r) => camps.filter((c) => r.countries.includes(c.country)).length >= MIN_INDEX).map((r) => <li key={r.slug}><a href={regionHref(r)}>{r.name}</a></li>)}
-              <li><a href="/countries">All countries</a></li>
-              <li><a href="/de" hrefLang="de" lang="de">Auf Deutsch</a></li>
-            </ul>
+      <div className="foot-band">
+        <div className="wrap">
+          <div className="foot-top">
+            <div className="foot-brand">
+              <a className="brand" href="/"><span className="brand-ball" aria-hidden="true" /><span className="brand-name">Table Tennis Camps</span></a>
+              <p>Every upcoming table tennis camp in one place: {camps.length} camps in {groupBy(camps, (c) => c.country).length} countries, updated every week. Free, no ads, no account needed.</p>
+            </div>
+            <div className="foot-actions">
+              <a className="foot-cta" href="/list-your-camp">List your camp for free</a>
+              <a className="foot-kofi" href={KOFI_URL} target="_blank" rel="noopener"><CupIcon /><span>Support on Ko-fi</span></a>
+            </div>
           </div>
-          <div>
-            <h2>By type and season</h2>
+          <nav className="foot-menu" aria-label="Footer">
+            {col("fm-c", "Countries", countries.map((g) => (
+              <li key={g.slug}><a href={countryHref(g.name)}>{footFlag(g.name)}<span>{g.name}</span><span className="foot-n">{g.count}</span></a></li>
+            )), { href: "/countries", text: "All countries" })}
+            {col("fm-r", "Regions", <>
+              {regions.map((r) => <li key={r.slug}><a href={regionHref(r)}><span>{r.name}</span></a></li>)}
+              <li><a href="/de" hrefLang="de" lang="de"><span className="fi fi-de flag" aria-hidden="true" /><span>Auf Deutsch</span></a></li>
+            </>)}
+            {col("fm-t", "Camp types", <>
+              {TYPES.map((t) => <li key={t.slug}><a href={`/types/${t.slug}`}><span className="foot-dot" style={CATEGORIES.includes(t.category) ? { background: `var(--c${CATEGORIES.indexOf(t.category)})` } : undefined} aria-hidden="true" /><span>{t.name}</span></a></li>)}
+              {AUDIENCES.map((f) => <li key={f.slug}><a href={`/${f.slug}`}><span>Camps {f.short.toLowerCase()}</span></a></li>)}
+              <li><a href="/seasons"><span>Summer, Easter and holiday camps</span></a></li>
+            </>)}
+            {col("fm-o", "Organisers", organisers.slice(0, 8).map((g) => (
+              <li key={g.slug}><a href={organiserHref(g.name)}><span>{g.name}</span><span className="foot-n">{g.count}</span></a></li>
+            )), { href: "/organisers", text: "All organisers" })}
+            {col("fm-g", "Plan and learn", <>
+              {guides.slice(0, 4).map((g) => <li key={g.slug}><a href={`/guides/${g.slug}`} lang={g.lang === "de" ? "de" : undefined}><span>{g.title}</span></a></li>)}
+              {guides.length ? <li><a href="/guides"><span>All guides</span></a></li> : null}
+              <li><a href="/price-index"><span>What camps cost</span></a></li>
+              <li><a href="/calendar"><span>Calendar</span></a></li>
+              <li><a href="/map"><span>Map</span></a></li>
+            </>)}
+            {col("fm-x", "For organisers", <>
+              <li><a href="/list-your-camp"><span>List your camp</span></a></li>
+              <li><a href="/organisers"><span>Claim your organiser page</span></a></li>
+              <li><a href="/badge"><span>Badge for your website</span></a></li>
+              <li><a href="/advertise"><span>Promote your camps</span></a></li>
+            </>)}
+          </nav>
+        </div>
+      </div>
+      <div className="foot-base">
+        <div className="wrap">
+          <p className="foot-note">
+            {children ??
+              "Listings are gathered automatically from public pages and checked by hand where they can't be. Dates, prices and places can change and may contain errors, so always check the organiser's page (open a camp, then use its big button) before you book or travel."}
+          </p>
+          <div className="foot-legal">
+            <span>© {year} Table Tennis Camps</span>
             <ul>
-              {TYPES.map((t) => <li key={t.slug}><a href={`/types/${t.slug}`}>{t.name}</a></li>)}
-              {AUDIENCES.map((f) => <li key={f.slug}><a href={`/${f.slug}`}>Camps {f.short.toLowerCase()}</a></li>)}
-              <li><a href="/seasons">Summer, Easter and holiday camps</a></li>
-            </ul>
-          </div>
-          <div>
-            <h2>By organiser</h2>
-            <ul>{organisers.map((g) => <li key={g.slug}><a href={organiserHref(g.name)}>{g.name}</a></li>)}<li><a href="/organisers">All organisers</a></li></ul>
-          </div>
-          <div>
-            <h2>{guides.length ? "Guides and more" : "More"}</h2>
-            <ul>
-              {guides.slice(0, 5).map((g) => <li key={g.slug}><a href={`/guides/${g.slug}`}>{g.title}</a></li>)}
-              {guides.length ? <li><a href="/guides">All guides</a></li> : null}
-              <li><a href="/price-index">What camps cost</a></li>
-              <li><a href="/list-your-camp">List your camp for free</a></li>
-              <li><a href="/badge">Badge for organisers</a></li>
-              <li><a href="/advertise">Promote your camps</a></li>
+              <li><a href="/about">About</a></li>
               <li><a href="/tools">More free table tennis tools</a></li>
-              <li><a href="/about">About the site</a></li>
+              <li><a href={KOFI_URL} target="_blank" rel="noopener">Ko-fi</a></li>
             </ul>
           </div>
-        </nav>
-        <p>
-          {children ??
-            "Listings are gathered automatically from public pages and checked by hand where they can't be. Dates, prices and places can change and may contain errors, so always check the organiser's page (open a camp, then use its big button) before you book or travel."}
-        </p>
-        <p><a href="/about">About Table Tennis Camps</a>: the categories, how to use the filters, and what to do if a camp is missing.</p>
-        <p className="support">
-          <a className="kofi" href={KOFI_URL} target="_blank" rel="noopener"><CupIcon /><span>Support on Ko-fi</span></a>{" "}
-          Table Tennis Camps is free, with no ads, and you never need an account to find a camp. If it saved you some searching, a coffee helps keep it and the other tools I&apos;m building going.
-        </p>
+        </div>
       </div>
     </footer>
   );
