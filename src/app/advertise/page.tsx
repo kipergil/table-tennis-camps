@@ -6,7 +6,7 @@ import { OG_BASE, OG_IMAGE, SITE_URL, abs } from "@/lib/site";
 export const dynamic = "force-dynamic"; // the form carries the time it was opened (a simple bot check)
 
 const TITLE = "Promote your table tennis camps";
-const DESCRIPTION = "Listing a camp on Table Tennis Camps is free. Featured camps, organiser profiles, page partnerships, Instagram features, player offers and more help organisers reach more players.";
+const DESCRIPTION = "Listing a camp is free. Featured camps, organiser profiles, Instagram features and player offers help table tennis organisers reach more players.";
 
 export const metadata: Metadata = {
   title: TITLE,

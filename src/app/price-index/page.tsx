@@ -43,7 +43,7 @@ const m = (v: number, currency: string) => money({ price: Math.round(v), currenc
 export async function generateMetadata(): Promise<Metadata> {
   const y = yearOf(await getUpcomingCamps());
   const title = `Table Tennis Camp Prices ${y}: Cost per Day by Country`;
-  const description = "What table tennis camps cost per training day, by country and camp type: the median, lowest and highest listed prices, from every upcoming camp. Updated weekly.";
+  const description = "What table tennis camps cost per training day, by country and type: median, lowest and highest listed prices from every upcoming camp. Updated weekly.";
   return { title: { absolute: title }, description, alternates: { canonical: "/price-index" }, openGraph: { ...OG_BASE, url: "/price-index", title, description, images: [OG_IMAGE] } };
 }
 

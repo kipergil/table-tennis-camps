@@ -6,7 +6,7 @@ import { OG_BASE, OG_IMAGE, SITE_URL, UTM, abs } from "@/lib/site";
 export const dynamic = "force-static";
 
 const TITLE = "More table tennis tools";
-const DESCRIPTION = "Free, ad-free table tennis apps from the maker of Table Tennis Camps: scorecards, an umpire scoreboard, umpire study, gear comparison, venues and a curated directory.";
+const DESCRIPTION = "Free, ad-free table tennis apps from the maker of Table Tennis Camps: scorecards, an umpire scoreboard, umpire study, gear comparison and venues.";
 const ALL_TOOLS = "https://kipergil.github.io/tools/";
 
 interface Tool { name: string; url: string; host: string; tag: string; img: string; text: string; cta?: string; featured?: boolean }
